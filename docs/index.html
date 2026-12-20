@@ -33,6 +33,7 @@ h1,h2,h3{margin:0;line-height:1.2}
 .inapp{background:#fff4d6;border:2px solid #e0b44a}
 .inst b{font-size:19px;font-weight:900}
 .inst p{margin:4px 0 10px;color:var(--mute)}
+.inst .insth{margin:12px 0 0;color:var(--ink);font-size:18px;line-height:1.6}
 .inapp h3{font-size:21px;font-weight:900}
 .inapp p{margin:6px 0 0}
 .inapp-s{font-size:14px;color:var(--mute)}
@@ -169,7 +170,7 @@ details.more .btn{margin-top:4px}
       <button class="btn sec" id="b-view" style="margin-top:10px">기록 없이 지도에서 내 위치만 보기</button>
       <button class="lnk sosl" id="b-where">📍 119에 알릴 내 위치 번호 보기</button>
     </div>
-    <div class="card inst" id="inst" hidden><b>홈 화면에 앱으로 놓기</b><p>한 번 놓아 두면 다음부터 아이콘만 누르면 바로 열려요. 인터넷이 약해도 열려요.</p><button class="btn sec" id="b-inst">📲 앱으로 설치하기</button></div>
+    <div class="card inst" id="inst" hidden><b>홈 화면에 앱으로 놓기</b><p>한 번 놓아 두면 다음부터 아이콘만 누르면 바로 열려요. 인터넷이 약해도 열려요.</p><button class="btn sec" id="b-inst">📲 앱으로 설치하기</button><p id="inst-how" class="insth" hidden></p></div>
     <ol class="tips">
       <li>처음 누르면 <b>위치 사용 허용</b>을 물어봐요. <b>허용</b>을 눌러 주세요. <b>정확한 위치</b>를 고르라고 나오면 그것도 켜 주세요.</li>
       <li>기록하는 동안 <b>전원 버튼을 누르지 마세요.</b> 화면이 꺼지거나 다른 앱으로 넘어가면 그동안은 기록이 멈춰요. 배터리가 걱정되면 기록 화면의 <b>🌙 화면 어둡게</b>를 누르세요. 화면이 까맣게 돼도 기록은 계속돼요.</li>
@@ -664,9 +665,13 @@ $('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 renderIdle();guideShow();
 /* 홈 화면에 설치: 크롬이 설치할 수 있다고 알려 주면 버튼을 보여 줌 */
 {let bip=null;const alone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
- addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;if(!alone())$('#inst').hidden=false});
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;$('#b-inst').textContent='📲 앱으로 설치하기';$('#inst-how').hidden=true;if(!alone())$('#inst').hidden=false});
  addEventListener('appinstalled',()=>{$('#inst').hidden=true;toast('홈 화면에 놓았어요. 다음부터 아이콘을 눌러 여세요')});
- $('#b-inst').onclick=async()=>{if(!bip)return;try{bip.prompt();const r=await bip.userChoice;if(r&&r.outcome==='accepted')$('#inst').hidden=true}catch(e){}bip=null}}
+ $('#b-inst').onclick=async()=>{if(!bip){$('#inst-how').hidden=false;return}try{bip.prompt();const r=await bip.userChoice;if(r&&r.outcome==='accepted')$('#inst').hidden=true}catch(e){}bip=null};
+ /* 설치 창을 띄울 수 없는 브라우저(삼성 인터넷 등)는 메뉴로 놓는 법을 알려 줌 */
+ setTimeout(()=>{const ua=navigator.userAgent;if(bip||alone()||!/Android/i.test(ua)||/KAKAOTALK|NAVER\(inapp|; wv\)|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(ua))return;
+  $('#inst-how').innerHTML=/SamsungBrowser/i.test(ua)?'아래쪽 메뉴 <b>≡</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b>을 눌러 주세요.':'오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 눌러 주세요.';
+  $('#b-inst').textContent='📲 홈 화면에 놓는 법 보기';$('#inst').hidden=false},5000)}
 /* 카카오톡·네이버 같은 앱 안의 브라우저면 크롬으로 열라고 안내 */
 {const ua=navigator.userAgent,kakao=/KAKAOTALK/i.test(ua),other=/NAVER\(inapp|; wv\)|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(ua);
  if(kakao||other){const u=location.href.replace(/#.*$/,''),el=$('#inapp');el.hidden=false;
