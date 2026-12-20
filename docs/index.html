@@ -87,6 +87,7 @@ body.running #run{display:flex}
 .stats small.sub{font-size:12px;font-weight:600;margin-top:1px}
 #s-sun{white-space:normal;line-height:1.15;display:block}
 #c-sun.hot{background:#fde2df}#c-sun.hot i{color:var(--bad)}
+#c-sun.dawn{background:#fff4d6}
 .banner.peak{background:#e3f3e8;color:#14462b;font-weight:700;font-size:17px}
 .goal{background:#eaf3ec;color:#14462b;font-size:16px;font-weight:800;padding:7px 14px;border-top:1px solid var(--line)}
 .view .goal{display:none}
@@ -192,7 +193,7 @@ details.more .btn{margin-top:4px}
     <div class="rq"><small>걸은 시간</small><i id="s-time">0:00</i><small class="sub" id="s-rest"></small></div>
     <div><small>지금 높이(어림)</small><i id="s-ele">–</i></div>
     <div class="rq"><small>오른 높이</small><i id="s-gain">0m</i></div>
-    <div id="c-sun"><small>해 지기까지</small><i id="s-sun">–</i><small class="sub" id="s-sunt"></small></div>
+    <div id="c-sun"><small id="s-sunl">해 지기까지</small><i id="s-sun">–</i><small class="sub" id="s-sunt"></small></div>
   </div>
   <div class="goal" id="goal" hidden></div>
   <div class="banner" id="banner"></div>
@@ -314,10 +315,10 @@ function mapDraw(x,tiles,P,o){const S=MAPS[o.th]||MAPS.paper,z=o.z,u=o.u||1;x.sa
  x.restore();return true}
 
 /* ---------- 해 지는 시각 (지금 위치 기준, 1~2분 오차) ---------- */
-function sunsetAt(la,lo,t){const r=Math.PI/180,d=new Date(t),Y=d.getFullYear(),M=d.getMonth(),D=d.getDate(),N=Math.round((Date.UTC(Y,M,D)-Date.UTC(Y,0,0))/864e5),g=2*Math.PI/365*(N-0.5),
+function sunsetAt(la,lo,t,rise){const r=Math.PI/180,d=new Date(t),Y=d.getFullYear(),M=d.getMonth(),D=d.getDate(),N=Math.round((Date.UTC(Y,M,D)-Date.UTC(Y,0,0))/864e5),g=2*Math.PI/365*(N-0.5),
  eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g)),
  dec=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g),
- c=Math.cos(90.833*r)/(Math.cos(la*r)*Math.cos(dec))-Math.tan(la*r)*Math.tan(dec);if(c>1||c<-1)return null;return Date.UTC(Y,M,D)+(720-4*(lo-Math.acos(c)/r)-eq)*60000}
+ c=Math.cos(90.833*r)/(Math.cos(la*r)*Math.cos(dec))-Math.tan(la*r)*Math.tan(dec);if(c>1||c<-1)return null;return Date.UTC(Y,M,D)+(720-4*(lo+(rise?1:-1)*Math.acos(c)/r)-eq)*60000}
 const buzz=()=>{try{navigator.vibrate&&navigator.vibrate([250,120,250])}catch(e){}};
 /* ---------- 정상(봉우리) 도착 알림: 개념도 자료의 봉우리 위치와 비교 ---------- */
 function nearPeak(f){const ky=Math.floor(f.la/MAPT),kx=Math.floor(f.lo/MAPT),lim=Math.max(30,Math.min(45,f.acc));let best=null,bd=1e9;
@@ -415,7 +416,11 @@ function update(){sunTick();goalTick();dimTick();if(fix&&fix.el!=null)$('#s-ele'
  if(!rec||viewOnly)return;const ms=Date.now()-rec.start;$('#s-km').textContent=(rec.m/1000).toFixed(2);$('#s-time').textContent=hm(ms);$('#s-gain').textContent=Math.round(rec.gain).toLocaleString('ko-KR')+'m';
  {const P=rec.pts,L=P[P.length-1],idle=L?(Date.now()-rec.start)/1000-L[0]:0;$('#s-rest').textContent=drv.on?'차로 이동 중':L&&idle>180&&fix&&fix.acc<=50?`쉬는 중 ${Math.floor(idle/60)}분`:''}$('#s-pts').textContent=rec.pts.length?'':'출발점 찾는 중'}
 
-function sunTick(){const c=$('#c-sun');if(!fix){$('#s-sun').textContent='–';$('#s-sunt').textContent='';return}const ss=sunsetAt(fix.la,fix.lo,Date.now());if(ss==null)return;const left=ss-Date.now(),d=new Date(ss);
+let dawn=false;
+function sunTick(){const c=$('#c-sun');if(!fix){$('#s-sun').textContent='–';$('#s-sunt').textContent='';return}const now=Date.now(),sr=sunsetAt(fix.la,fix.lo,now,true);
+ dawn=sr!=null&&now<sr;$('#s-sunl').textContent=dawn?'해 뜨기까지':'해 지기까지';c.classList.toggle('dawn',dawn);
+ if(dawn){const d=new Date(sr);$('#s-sunt').textContent=`해 뜨는 시각 ${pad(d.getHours())}:${pad(d.getMinutes())}`;$('#s-sun').textContent=hmk(sr-now);c.classList.remove('hot');return}
+ const ss=sunsetAt(fix.la,fix.lo,now);if(ss==null)return;const left=ss-now,d=new Date(ss);
  $('#s-sunt').textContent=`해 지는 시각 ${pad(d.getHours())}:${pad(d.getMinutes())}`;$('#s-sun').textContent=left>0?hmk(left):'지났어요';c.classList.toggle('hot',left<3600e3);
  if(rec&&!viewOnly){rec.sw=rec.sw||{};for(const m of [60,30])if(left>0&&left<=m*60e3&&!rec.sw[m]){rec.sw[m]=1;save(true);buzz();banner(`해 지기까지 ${m===60?'1시간':'30분'} 남았어요. 산에서는 해가 지면 금방 어두워져요. 슬슬 내려가세요.`);break}}}
 
@@ -425,7 +430,7 @@ function dimSet(on){if(on===dimOn)return;dimOn=on;const d=$('#dim');d.hidden=!on
  if(on){$('#dm-h').innerHTML=viewOnly?HOLD.replace('기록은 계속되고 있어요','내 위치를 계속 찾고 있어요'):HOLD;dimTick();history.pushState({g:1,dim:1},'');dimMv=setInterval(()=>{const x=$('#dimin');x.style.top=(32+Math.random()*24)+'%';x.style.left=(42+Math.random()*16)+'%'},60000)}
  else{if(history.state&&history.state.dim){skipPop=true;history.back()}frame()}}
 function dimTick(){if(!dimOn)return;const run=rec&&!viewOnly;$('#dm-km').textContent=run?`${(rec.m/1000).toFixed(2)}km`:'내 위치 보기';$('#dm-t').textContent=run?`걸은 시간 ${hm(Date.now()-rec.start)}`:'';
- const sn=$('#s-sun').textContent;$('#dm-x').textContent=!fix?'GPS 찾는 중…':sn&&sn!=='–'?(sn==='지났어요'?'해가 졌어요':`해 지기까지 ${sn}`):'';$('#dm-b').textContent=batt?`배터리 ${Math.round(batt.level*100)}%`:'';const gl=$('#goal');$('#dm-g').textContent=gl.hidden?'':gl.textContent}
+ const sn=$('#s-sun').textContent;$('#dm-x').textContent=!fix?'GPS 찾는 중…':sn&&sn!=='–'?(sn==='지났어요'?'해가 졌어요':`${dawn?'해 뜨기까지':'해 지기까지'} ${sn}`):'';$('#dm-b').textContent=batt?`배터리 ${Math.round(batt.level*100)}%`:'';const gl=$('#goal');$('#dm-g').textContent=gl.hidden?'':gl.textContent}
 {const d=$('#dim'),rel=()=>{if(!holdT)return;clearTimeout(holdT);holdT=0;d.classList.remove('hold');$('#dm-h').innerHTML=HOLD};
  d.addEventListener('pointerdown',e=>{e.preventDefault();d.classList.add('hold');$('#dm-h').textContent='그대로 계속 누르고 계세요…';clearTimeout(holdT);holdT=setTimeout(()=>{holdT=0;dimSet(false)},900)});
  ['pointerup','pointercancel','pointerleave'].forEach(t=>d.addEventListener(t,rel));d.addEventListener('contextmenu',e=>e.preventDefault())}
