@@ -128,6 +128,7 @@ dialog .btn{margin-top:10px}
 .coord small{display:block;font-size:14px;color:var(--mute);font-weight:600}
 .coord .kpn{display:block;font-size:30px;font-size:clamp(20px,7.8vw,30px);white-space:nowrap;font-weight:900;letter-spacing:.5px;color:var(--ink);margin-bottom:6px}
 .coord .ll{display:block;font-size:19px}
+.coord .cw{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#fde2df;color:var(--bad);font-size:15px;font-weight:700;line-height:1.45}
 .how{background:var(--surf);border-radius:12px;padding:10px 14px 10px 30px;margin:10px 0;color:var(--ink);font-size:15px}
 dialog{max-height:calc(100dvh - 24px);overflow:auto}
 .ddsum{white-space:pre-line;font-size:17px;font-weight:700;color:var(--ink)!important;margin:0 0 8px!important}
@@ -168,7 +169,7 @@ details.more .btn{margin-top:4px}
     </div>
     <div class="card inst" id="inst" hidden><b>홈 화면에 앱으로 놓기</b><p>한 번 놓아 두면 다음부터 아이콘만 누르면 바로 열려요. 인터넷이 약해도 열려요.</p><button class="btn sec" id="b-inst">📲 앱으로 설치하기</button></div>
     <ol class="tips">
-      <li>처음 누르면 <b>위치 사용 허용</b>을 물어봐요. <b>허용</b>을 눌러 주세요.</li>
+      <li>처음 누르면 <b>위치 사용 허용</b>을 물어봐요. <b>허용</b>을 눌러 주세요. <b>정확한 위치</b>를 고르라고 나오면 그것도 켜 주세요.</li>
       <li>기록하는 동안 <b>전원 버튼을 누르지 마세요.</b> 화면이 꺼지거나 다른 앱으로 넘어가면 그동안은 기록이 멈춰요. 배터리가 걱정되면 기록 화면의 <b>🌙 화면 어둡게</b>를 누르세요. 화면이 까맣게 돼도 기록은 계속돼요.</li>
       <li>기록을 시작하면 그 근처 지도를 휴대폰에 미리 받아 둬요. 산에서 인터넷이 끊겨도 지도가 보여요.</li>
       <li>끝나면 지나온 길이 <b>사진</b>으로 만들어져요. <b>갤러리에 사진 저장</b>을 누르면 갤러리 Download 앨범에 들어가요.</li>
@@ -351,10 +352,14 @@ function stopWatch(){if(watch!=null)try{navigator.geolocation.clearWatch(watch)}
 function status(t,c){const g=$('#gps');g.className='pill '+(c||'');g.textContent=t}
 function onErr(e){if(e.code===1){status('위치 사용이 막혀 있어요','bad');banner('위치 사용이 꺼져 있어요. 주소창 왼쪽 자물쇠(또는 ⓘ) → 권한 → 위치 → 허용으로 바꾼 뒤 이 페이지를 새로고침해 주세요.')}else if(!fix)status(e.code===3?'GPS 찾는 중… 하늘이 보이는 곳으로':'GPS를 못 잡았어요. 다시 찾는 중…','warn')}
 function onPos(p){const c=p.coords;fix={la:c.latitude,lo:c.longitude,acc:c.accuracy||999,el:c.altitude==null||!isFinite(c.altitude)?null:c.altitude-GEO,t:p.timestamp||Date.now()};
- gpsPill();if(rec&&!viewOnly){addPt(fix);checkPeak(fix);offCheck(fix)}if(document.body.classList.contains("running"))prefetch(fix.la,fix.lo);
+ gpsPill();if(document.body.classList.contains("running"))coarseCheck(fix);if(rec&&!viewOnly){addPt(fix);checkPeak(fix);offCheck(fix)}if(document.body.classList.contains("running"))prefetch(fix.la,fix.lo);
  if(!mv)mapInit(fix.la,fix.lo);else if(follow){mv.la=fix.la;mv.lo=fix.lo}
  if($('#d-loc').open)locFill();
  frame();update()}
+/* 안드로이드에서 크롬 위치가 ‘대략’으로만 허용돼 있으면 오차가 1~3km라 길이 하나도 안 남아요 */
+const coarse={since:0,shown:0};
+function coarseCheck(f){if(f.acc<400){coarse.since=0;return}const now=Date.now();if(!coarse.since)coarse.since=now;
+ if(now-coarse.since>=60e3&&now-coarse.shown>=300e3){coarse.shown=now;buzz();banner(`위치가 ‘대략’으로만 잡혀요 (오차 ${kmTxt(f.acc)}). 이대로는 ${viewOnly?'내 위치가 정확하지 않아요':'걸은 길이 기록되지 않아요'}. 휴대폰 설정 → 애플리케이션 → Chrome(또는 삼성 인터넷) → 권한 → 위치에서 ‘정확한 위치 사용’을 켜 주세요. 건물 안이면 밖으로 나가 보세요.`,'long')}}
 function addPt(f){if(f.acc>50)return;const P=rec.pts,L=P[P.length-1],s=Math.round((f.t-rec.start)/1000),pt=[s,r6(f.la),r6(f.lo),f.el==null?null:Math.round(f.el)];
  if(!L){P.push(pt);if(pt[3]!=null)rec.eRef=pt[3];save(true);return}
  const d=hav(L[1],L[2],f.la,f.lo),dt=s-L[0];
@@ -369,7 +374,7 @@ function addPt(f){if(f.acc>50)return;const P=rec.pts,L=P[P.length-1],s=Math.roun
 async function keepAwake(){try{if('wakeLock' in navigator&&!wake&&!document.hidden){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;awakeTxt()})}}catch(e){wake=null}awakeTxt()}
 function awakeTxt(){$('#awake').textContent=(batt?`배터리 ${Math.round(batt.level*100)}% · `:'')+(wake?'화면이 저절로 꺼지지 않게 해 두었어요. 전원 버튼은 누르지 마세요.':'이 휴대폰은 화면 꺼짐을 막을 수 없어요. 설정에서 화면 자동 꺼짐 시간을 길게 해 주세요.')}
 document.addEventListener('visibilitychange',()=>{if(!document.body.classList.contains('running'))return;if(document.hidden){hiddenAt=Date.now();save(true)}else{const off=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;startWatch();if(off>30000&&!viewOnly)banner(`화면이 꺼져 있던 ${Math.round(off/60000)||1}분 동안은 기록이 멈췄어요. 그 사이 길은 곧은 선으로 이어져요.`)}});
-function banner(t,k){const b=$('#banner');b.textContent=t;b.className='banner on'+(k?' '+k:'');$('#dm-msg').textContent=t;clearTimeout(banner.t);banner.t=setTimeout(()=>{b.classList.remove('on');$('#dm-msg').textContent=''},k==='peak'?30000:15000)}
+function banner(t,k){const b=$('#banner');b.textContent=t;b.className='banner on'+(k?' '+k:'');$('#dm-msg').textContent=t;clearTimeout(banner.t);banner.t=setTimeout(()=>{b.classList.remove('on');$('#dm-msg').textContent=''},k==='peak'||k==='long'?30000:15000)}
 
 /* ---------- 숫자 ---------- */
 function update(){sunTick();goalTick();dimTick();if(fix&&fix.el!=null)$('#s-ele').textContent=`${Math.round(fix.el).toLocaleString('ko-KR')}m`;
@@ -611,7 +616,7 @@ function kpn(la,lo){const [x,y]=utmk(la,lo),dx=x-7e5,dy=y-13e5,i=Math.floor(dx/1
 const locTxt=()=>fix?`위도 ${fix.la.toFixed(5)}, 경도 ${fix.lo.toFixed(5)}`:'';
 const locMsg=()=>{const k=kpn(fix.la,fix.lo);return `[산에서 내 위치]${k?` 국가지점번호 ${k} /`:''} ${locTxt()} (오차 약 ±${Math.round(fix.acc)}m)\nhttps://www.google.com/maps?q=${fix.la.toFixed(6)},${fix.lo.toFixed(6)}`};
 function locFill(){const k=fix&&kpn(fix.la,fix.lo);
- $('#loc-c').innerHTML=fix?`${k?`<small>국가지점번호</small><span class="kpn">${k}</span>`:''}<small>위도 · 경도</small><span class="ll">${fix.la.toFixed(5)}, ${fix.lo.toFixed(5)}</span><small>오차 약 ±${Math.round(fix.acc)}m${fix.el!=null?` · 높이 약 ${Math.round(fix.el)}m`:''}</small>`:'GPS 찾는 중… 하늘이 보이는 곳에서 잠시 기다려 주세요';
+ $('#loc-c').innerHTML=fix?`${k?`<small>국가지점번호</small><span class="kpn">${k}</span>`:''}<small>위도 · 경도</small><span class="ll">${fix.la.toFixed(5)}, ${fix.lo.toFixed(5)}</span><small>오차 약 ±${Math.round(fix.acc)}m${fix.el!=null?` · 높이 약 ${Math.round(fix.el)}m`:''}</small>${fix.acc>=400?`<p class="cw">지금은 위치가 대략으로만 잡혀서 실제와 ${kmTxt(fix.acc)}쯤 다를 수 있어요. 119에는 주변 표지판 번호나 눈에 보이는 것도 함께 알려 주세요.</p>`:''}`:'GPS 찾는 중… 하늘이 보이는 곳에서 잠시 기다려 주세요';
  $('#b-loc-sms').href=fix?'sms:119?body='+encodeURIComponent(locMsg()):'sms:119'}
 $('#b-loc').onclick=()=>{locFill();$('#d-loc').showModal()};
 $('#b-loc-close').onclick=()=>$('#d-loc').close();
