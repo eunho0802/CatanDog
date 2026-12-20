@@ -27,6 +27,10 @@ h1,h2,h3{margin:0;line-height:1.2}
 #idle header h1{font-size:30px;font-weight:900;letter-spacing:-.5px}
 #idle header p{margin:6px 0 0;color:#d7e8dc;font-size:16px}
 .card{background:var(--surf);border-radius:18px;padding:18px;margin:16px 0}
+.inapp{background:#fff4d6;border:2px solid #e0b44a}
+.inapp h3{font-size:21px;font-weight:900}
+.inapp p{margin:6px 0 0}
+.inapp-s{font-size:14px;color:var(--mute)}
 label.f{display:grid;gap:6px;font-weight:600;font-size:16px}
 input[type=text]{min-height:52px;padding:8px 14px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-size:18px;width:100%}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:58px;border:0;border-radius:16px;font-size:20px;font-weight:800;padding:8px 16px}
@@ -126,6 +130,12 @@ details.more .btn{margin-top:4px}
 <div id="idle">
   <header><div class="wrap"><h1>여등모 GPS 기록</h1><p>산에서 걸은 길을 휴대폰 GPS로 기록해요. 개념도 위에 내 위치가 보여요.</p></div></header>
   <div class="wrap">
+    <div class="card inapp" id="inapp" hidden>
+      <h3>크롬에서 열어 주세요</h3>
+      <p id="inapp-t">지금은 카카오톡 안에서 열려 있어요. 여기서는 화면 꺼짐 막기와 앱 설치가 안 돼요.</p>
+      <a class="btn go" id="inapp-go" href="#" style="text-decoration:none">크롬으로 열기</a>
+      <p class="inapp-s">버튼이 안 되면 오른쪽 위 <b>⋮</b> 또는 <b>공유</b> → <b>다른 브라우저로 열기</b>를 눌러 주세요.</p>
+    </div>
     <div class="card">
       <label class="f">어느 산에 가세요? (안 적어도 돼요)<input type="text" id="mt" placeholder="예: 해운대 장산" autocomplete="off"></label>
       <button class="btn go" id="b-start">기록 시작</button>
@@ -535,6 +545,11 @@ $('#b-loc-close').onclick=()=>$('#d-loc').close();
 $('#b-loc-copy').onclick=async()=>{if(!fix){toast('아직 GPS를 못 잡았어요');return}const t=locMsg();try{await navigator.clipboard.writeText(t);toast('복사했어요. 문자나 카톡에 붙여넣으세요')}catch(e){prompt('아래 글을 길게 눌러 복사하세요',t)}};
 $('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=ls.get('gps-list',[]);if(b.dataset.o!=null)openDone(L[+b.dataset.o],true);else if(b.dataset.p!=null)savePic(L[+b.dataset.p]);else if(b.dataset.g!=null)saveGpx(L[+b.dataset.g]);else if(b.dataset.x!=null){const i=+b.dataset.x;if(confirm(`${L[i].mt||'산행'} (${dlab(L[i].start)}) 기록을 지울까요?`)){L.splice(i,1);ls.set('gps-list',L);renderIdle()}}});
 renderIdle();
+/* 카카오톡·네이버 같은 앱 안의 브라우저면 크롬으로 열라고 안내 */
+{const ua=navigator.userAgent,kakao=/KAKAOTALK/i.test(ua),other=/NAVER\(inapp|; wv\)|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(ua);
+ if(kakao||other){const u=location.href.replace(/#.*$/,''),el=$('#inapp');el.hidden=false;
+  if(!kakao)$('#inapp-t').textContent='지금은 다른 앱 안의 브라우저에서 열려 있어요. 여기서는 화면 꺼짐 막기와 앱 설치가 잘 안 돼요.';
+  if(kakao){$('#inapp h3').textContent='인터넷 앱에서 열어 주세요';$('#inapp-go').textContent='인터넷 앱(크롬·삼성 인터넷)으로 열기'}$('#inapp-go').href=kakao?'kakaotalk://web/openExternal?url='+encodeURIComponent(location.href):(/Android/i.test(ua)?'intent://'+u.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end':u)}}
 if(location.hash==='#where'){history.replaceState(null,'',location.pathname+location.search);showRun(true);locFill();$('#d-loc').showModal()}
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
