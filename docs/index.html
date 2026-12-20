@@ -26,6 +26,8 @@ h1,h2,h3{margin:0;line-height:1.2}
 #idle header{background:var(--pine);color:#fff;padding:calc(20px + env(safe-area-inset-top)) 0 22px}
 #idle header h1{font-size:30px;font-weight:900;letter-spacing:-.5px}
 #idle header p{margin:6px 0 0;color:#d7e8dc;font-size:16px}
+#resume-t{white-space:pre-line}
+.rs{margin-top:12px}
 #idle header .hlp{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;padding:4px 16px;border-radius:999px;background:#fff;color:var(--pine);font-size:17px;font-weight:800;text-decoration:none}
 .card{background:var(--surf);border-radius:18px;padding:18px;margin:16px 0}
 .inapp{background:#fff4d6;border:2px solid #e0b44a}
@@ -154,18 +156,18 @@ details.more .btn{margin-top:4px}
       <a class="btn go" id="inapp-go" href="#" style="text-decoration:none">크롬으로 열기</a>
       <p class="inapp-s">버튼이 안 되면 오른쪽 위 <b>⋮</b> 또는 <b>공유</b> → <b>다른 브라우저로 열기</b>를 눌러 주세요.</p>
     </div>
+    <div class="card" id="resume" hidden>
+      <h3 style="font-size:20px">기록하던 산행이 있어요</h3>
+      <p id="resume-t" style="color:var(--mute);margin:6px 0 0"></p>
+      <button class="btn go" id="b-resume">이어서 기록하기</button>
+      <button class="lnk" id="b-resume-end">여기서 끝내고 저장하기</button>
+    </div>
     <div class="card">
       <label class="f">어느 산에 가세요? (안 적어도 돼요)<input type="text" id="mt" placeholder="예: 해운대 장산" autocomplete="off"></label>
       <div class="gsel" id="gsel"><span id="gsel-t"></span><button class="lnk" id="b-guide">따라갈 길 고르기 (안 골라도 돼요)</button><button class="lnk" id="b-guide-x" hidden>빼기</button></div>
       <button class="btn go" id="b-start">기록 시작</button>
       <button class="btn sec" id="b-view" style="margin-top:10px">기록 없이 지도에서 내 위치만 보기</button>
       <button class="lnk sosl" id="b-where">📍 119에 알릴 내 위치 번호 보기</button>
-    </div>
-    <div class="card" id="resume" hidden>
-      <h3 style="font-size:20px">기록하던 산행이 있어요</h3>
-      <p id="resume-t" style="color:var(--mute);margin:6px 0 0"></p>
-      <button class="btn go" id="b-resume">이어서 기록하기</button>
-      <button class="lnk" id="b-resume-end">여기서 끝내고 저장하기</button>
     </div>
     <div class="card inst" id="inst" hidden><b>홈 화면에 앱으로 놓기</b><p>한 번 놓아 두면 다음부터 아이콘만 누르면 바로 열려요. 인터넷이 약해도 열려요.</p><button class="btn sec" id="b-inst">📲 앱으로 설치하기</button></div>
     <ol class="tips">
@@ -388,7 +390,7 @@ function addPt(f){if(f.acc>50||drv.on)return;const P=rec.pts,L=P[P.length-1],s=M
  const d=hav(L[1],L[2],f.la,f.lo),dt=s-L[0];
  if(d<Math.max(5,f.acc*.5))return;                 // 제자리 흔들림
  const fast=dt>0&&d/dt>12;
- if(rec.jump||(fast&&dt>=120&&d>1000)){             // 차로 옮겨 간 뒤 첫 점 (화면이 꺼진 사이 차를 탄 경우 포함): 거리에 넣지 않음
+ if(rec.jump||(dt>=120&&d>1000&&(d/dt>2.5||dt>=10800))){             // 차로 옮겨 간 뒤 첫 점 (화면이 꺼진 사이 차를 탄 경우 포함): 거리에 넣지 않음
   const was=rec.jump;delete rec.jump;
   if(!was&&trackStats(P).m<500){restartRec(f.t);addPt(f);return}
   if(!was&&!rec.cut){rec.cut={n:P.length};askDrive()}
@@ -464,11 +466,13 @@ function showRun(vo){viewOnly=vo;document.body.classList.add('running');document
  follow=true;$('#me').classList.remove('on');requestAnimationFrame(()=>{if(mv)mapView();else if(rec&&rec.pts.length){const L=rec.pts[rec.pts.length-1];mapInit(L[1],L[2])}else blit()});
  startWatch();update();clearInterval(tick);tick=setInterval(update,1000);battChk();if(!(history.state&&history.state.g))history.pushState({g:1},'')}
 function showIdle(){dimSet(false);if(history.state&&history.state.g){skipPop=true;history.back()}document.body.classList.remove('running','view');clearInterval(tick);stopWatch();renderIdle()}
-function renderIdle(){const r=ls.get('gps-cur',null);$('#resume').hidden=!r;if(r)$('#resume-t').textContent=`${r.mt||'산행'} · ${dlab(r.start)} 출발 · ${(r.m/1000).toFixed(2)}km`;
+function renderIdle(){const r=ls.get('gps-cur',null);$('#resume').hidden=!r;if(r){const P=r.pts||[],lt=P.length?r.start+P[P.length-1][0]*1000:r.start,old=Date.now()-lt>3*3600e3;
+ $('#resume-t').textContent=`${r.mt||'산행'} · ${dlab(r.start)} 출발 · ${(r.m/1000).toFixed(2)}km`+(old?`\n오래전에 멈춘 기록이에요. 산행이 끝났으면 ‘여기서 끝내고 저장하기’를 눌러 주세요.`:'');
+ $('#b-resume').className=old?'btn sec rs':'btn go';$('#b-resume-end').className=old?'btn go':'lnk'}
  const L=ls.get('gps-list',[]);$('#list').innerHTML=L.length?L.map((x,i)=>`<div class="rec"><div><b>${esc(x.mt||'산행')}</b><small>${esc(dlab(x.start))} · ${(x.m/1000).toFixed(1)}km · ${hmk(x.end-x.start)}</small></div><div class="acts"><button class="chip main" data-o="${i}">지나온 길 사진 보기</button><button class="chip x" data-x="${i}" aria-label="${esc(x.mt||'산행')} 기록 지우기">지우기</button></div></div>`).join(''):'<p class="empty">아직 기록이 없어요.</p>'}
 
-function startRec(){const mt=$('#mt').value.trim();ls.set('gps-mt',mt);rec={id:'g'+Date.now().toString(36),mt,start:Date.now(),pts:[],m:0,gain:0,eRef:null,gap:0};if(guideSel)rec.guide=guideSel;save(true);showRun(false)}
-function endRec(){if(!rec)return;stopWatch();if(rec.guide)guideSet(null);let trim=false;
+function startRec(){{const o=ls.get('gps-cur',null);if(o&&o.pts&&o.pts.length>1){rec=o;endRec(true)}}const mt=$('#mt').value.trim();ls.set('gps-mt',mt);rec={id:'g'+Date.now().toString(36),mt,start:Date.now(),pts:[],m:0,gain:0,eRef:null,gap:0};if(guideSel)rec.guide=guideSel;save(true);showRun(false)}
+function endRec(quiet){if(!rec)return;stopWatch();if(rec.guide&&quiet!==true)guideSet(null);let trim=false;
  if(rec.cut){rec.pts=rec.pts.slice(0,rec.cut.n);const st=trackStats(rec.pts),s0=rec.pts.length?rec.pts[rec.pts.length-1][0]:0;rec.m=st.m;rec.gain=st.g;rec.peaks=(rec.peaks||[]).filter(q=>q.s==null||q.s<=s0+60);trim=true}
  for(const k of ['cut','pre','jump'])delete rec[k];
  {const lt=lastT(),now=Date.now();rec.end=trim||now-lt>30*60e3?Math.min(now,Math.max(lt+60e3,rec.start+60e3)):now}
@@ -476,7 +480,7 @@ function endRec(){if(!rec)return;stopWatch();if(rec.guide)guideSet(null);let tri
  ls.del('gps-cur');let ok=ls.set('gps-list',L);
  for(let n=0;!ok&&n<60;n++){let i=L.length-1;while(i>=3&&!(L[i].pts&&L[i].pts.length>200))i--;if(i>=3){const o=L[i];o.pts=o.pts.filter((q,j)=>j%3===0||j===o.pts.length-1)}else if(L.length>1){L.pop();roomDropped++}else break;ok=ls.set('gps-list',L)}
  if(!ok){ls.set('gps-cur',rec);setTimeout(()=>toast('저장 공간이 모자라요. 아래 ‘갤러리에 사진 저장’을 꼭 눌러 두세요'),400)}else if(roomDropped){const d=roomDropped;roomDropped=0;setTimeout(()=>toast(`저장 공간이 모자라서 가장 오래된 기록 ${d}개를 지웠어요`),400)}
- const done=rec;rec=null;showIdle();openDone(done)}
+ const done=rec;rec=null;if(quiet===true){toast('멈춰 있던 기록은 ‘지난 기록’에 저장해 두었어요');return}showIdle();openDone(done)}
 function openDone(r,past){done=r;$('#dd-t').textContent=past?`${r.mt||'산행'} · ${dlab(r.start)}`:`${r.mt||'산행'} 수고하셨어요!`;{const rs=restMs(r),pk=(r.peaks||[]).slice().sort((a,b)=>b.ele-a.ele);$('#dd-sum').textContent=`${(r.m/1000).toFixed(1)}km · ${hmk(r.end-r.start)}${rs>=300e3&&rs<r.end-r.start?` (쉰 시간 ${hmk(rs)})`:''} · 오른 높이 ${Math.round(r.gain).toLocaleString('ko-KR')}m`+(pk.length?`\n지나간 봉우리: ${pk.slice(0,3).map(q=>q.n).join(', ')}${pk.length>3?` 외 ${pk.length-3}곳`:''}`:'')}
  const pv=$('#dd-pv'),bp=$('#b-pic'),bs=$('#b-share');bp.disabled=true;bs.hidden=true;$('#b-gpx').disabled=r.pts.length<2;$('#d-done').showModal();
  if(r.pts.length<2){pv.innerHTML='<span>기록된 길이 너무 짧아요</span>';bp.textContent='기록된 길이 너무 짧아요';return}
