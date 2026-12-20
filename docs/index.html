@@ -132,6 +132,7 @@ dialog .btn{margin-top:10px}
 .coord small{display:block;font-size:14px;color:var(--mute);font-weight:600}
 .coord .kpn{display:block;font-size:30px;font-size:clamp(20px,7.8vw,30px);white-space:nowrap;font-weight:900;letter-spacing:.5px;color:var(--ink);margin-bottom:6px}
 .coord .ll{display:block;font-size:19px}
+.coord .near{display:block;font-size:17px;font-weight:700;line-height:1.4;margin-bottom:6px}
 .coord .cw{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#fde2df;color:var(--bad);font-size:15px;font-weight:700;line-height:1.45}
 .how{background:var(--surf);border-radius:12px;padding:10px 14px 10px 30px;margin:10px 0;color:var(--ink);font-size:15px}
 dialog{max-height:calc(100dvh - 24px);overflow:auto}
@@ -655,9 +656,18 @@ function utmk(la,lo){const r=Math.PI/180,a=6378137,f=1/298.257222101,e2=f*(2-f),
 function kpn(la,lo){const [x,y]=utmk(la,lo),dx=x-7e5,dy=y-13e5,i=Math.floor(dx/1e5),j=Math.floor(dy/1e5);if(i<0||i>6||j<0||j>7)return null;
  const p4=v=>String(Math.floor((v%1e5)/10)).padStart(4,'0');return `${'가나다라마바사'[i]}${'가나다라마바사아'[j]} ${p4(dx)} ${p4(dy)}`}
 const locTxt=()=>fix?`위도 ${fix.la.toFixed(5)}, 경도 ${fix.lo.toFixed(5)}`:'';
-const locMsg=()=>{const k=kpn(fix.la,fix.lo);return `[산에서 내 위치]${k?` 국가지점번호 ${k} /`:''} ${locTxt()} (오차 약 ±${Math.round(fix.acc)}m)\nhttps://www.google.com/maps?q=${fix.la.toFixed(6)},${fix.lo.toFixed(6)}`};
+/* 119에 "어디쯤이에요?" 답할 수 있게: 지도 자료에서 가장 가까운 봉우리와 이름 있는 곳 */
+const FN={v:'전망대',e:'헬기장',d:'약수터'};
+function nearPlaces(f){if(!f||f.acc>=400)return [];const ky=Math.floor(f.la/MAPT),kx=Math.floor(f.lo/MAPT);let pk=null,pd=2000,lm=null,ld=1000;
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const t=mapD[(ky+dy)+'_'+(kx+dx)];if(!t)continue;const at=(x,y)=>({la:(ky+dy)*MAPT+y/MAPU,lo:(kx+dx)*MAPT+x/MAPU});
+  for(const q of t.p||[]){if(!q[3])continue;const c=at(q[0],q[1]),d=hav(f.la,f.lo,c.la,c.lo);if(d<pd){pd=d;pk={...c,n:`${q[3]}${q[2]?`(${q[2]}m)`:''} 정상`,d}}}
+  const oth=[...(t.a||[]).map(q=>[q[0],q[1],q[2]]),...(t.m||[]).map(q=>[q[0],q[1],q[2]]),...(t.f||[]).map(q=>[q[0],q[1],q[3]||FN[q[2]]])];
+  for(const q of oth){if(!q[2])continue;const c=at(q[0],q[1]),d=hav(f.la,f.lo,c.la,c.lo);if(d<ld){ld=d;lm={...c,n:q[2],d}}}}
+ const txt=o=>o.d<40?`${o.n} 바로 옆`:`${o.n}에서 ${dir8(bearing(o.la,o.lo,f.la,f.lo))}쪽으로 ${kmTxt(o.d)}`;
+ const out=[];if(pk)out.push(txt(pk));if(lm&&(!pk||lm.d<pk.d))out.push(txt(lm));return out}
+const locMsg=()=>{const k=kpn(fix.la,fix.lo);return `[산에서 내 위치]${k?` 국가지점번호 ${k} /`:''} ${locTxt()} (오차 약 ±${Math.round(fix.acc)}m)${(np=>np.length?` / 가까운 곳: ${np.join(', ')}`:'')(nearPlaces(fix))}\nhttps://www.google.com/maps?q=${fix.la.toFixed(6)},${fix.lo.toFixed(6)}`};
 function locFill(){const k=fix&&kpn(fix.la,fix.lo);
- $('#loc-c').innerHTML=fix?`${k?`<small>국가지점번호</small><span class="kpn">${k}</span>`:''}<small>위도 · 경도</small><span class="ll">${fix.la.toFixed(5)}, ${fix.lo.toFixed(5)}</span><small>오차 약 ±${Math.round(fix.acc)}m${fix.el!=null?` · 높이 약 ${Math.round(fix.el)}m`:''}</small>${fix.acc>=400?`<p class="cw">지금은 위치가 대략으로만 잡혀서 실제와 ${kmTxt(fix.acc)}쯤 다를 수 있어요. 119에는 주변 표지판 번호나 눈에 보이는 것도 함께 알려 주세요.</p>`:''}`:'GPS 찾는 중… 하늘이 보이는 곳에서 잠시 기다려 주세요';
+ $('#loc-c').innerHTML=fix?`${k?`<small>국가지점번호</small><span class="kpn">${k}</span>`:''}${(np=>np.length?`<small>가까운 곳</small><span class="near">${np.map(esc).join('<br>')}</span>`:'')(nearPlaces(fix))}<small>위도 · 경도</small><span class="ll">${fix.la.toFixed(5)}, ${fix.lo.toFixed(5)}</span><small>오차 약 ±${Math.round(fix.acc)}m${fix.el!=null?` · 높이 약 ${Math.round(fix.el)}m`:''}</small>${fix.acc>=400?`<p class="cw">지금은 위치가 대략으로만 잡혀서 실제와 ${kmTxt(fix.acc)}쯤 다를 수 있어요. 119에는 주변 표지판 번호나 눈에 보이는 것도 함께 알려 주세요.</p>`:''}`:'GPS 찾는 중… 하늘이 보이는 곳에서 잠시 기다려 주세요';
  $('#b-loc-sms').href=fix?'sms:119?body='+encodeURIComponent(locMsg()):'sms:119'}
 $('#b-loc').onclick=()=>{locFill();$('#d-loc').showModal()};
 $('#b-loc-close').onclick=()=>$('#d-loc').close();
