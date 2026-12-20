@@ -49,6 +49,11 @@ h2{font-size:22px;font-weight:900;margin:26px 0 8px}
 .chip.main{background:var(--pine);color:#fff}
 .chip{min-height:44px;padding:0 14px;border-radius:99px;border:1.5px solid var(--pine);background:#fff;color:var(--pine);font-weight:700;font-size:15px}
 .chip.x{border-color:var(--line);color:var(--mute)}
+.gsel{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;margin-top:8px;font-size:16px}
+.gsel #gsel-t:empty{display:none}
+.gsel #gsel-t{font-weight:800;color:#1f5f9e}
+.gpick{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;padding:12px 14px;margin-top:8px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
+.gpick b{font-size:17px}.gpick small{color:var(--mute);font-size:14px;white-space:nowrap}
 .sosl{display:block;width:100%;margin-top:8px;color:var(--bad);font-size:17px;font-weight:800}
 .empty{color:var(--mute);font-size:16px;padding:8px 0}
 .foot{color:var(--mute);font-size:13px;margin:28px 0 40px}
@@ -141,6 +146,7 @@ details.more .btn{margin-top:4px}
     </div>
     <div class="card">
       <label class="f">어느 산에 가세요? (안 적어도 돼요)<input type="text" id="mt" placeholder="예: 해운대 장산" autocomplete="off"></label>
+      <div class="gsel" id="gsel"><span id="gsel-t"></span><button class="lnk" id="b-guide">따라갈 길 고르기 (안 골라도 돼요)</button><button class="lnk" id="b-guide-x" hidden>빼기</button></div>
       <button class="btn go" id="b-start">기록 시작</button>
       <button class="btn sec" id="b-view" style="margin-top:10px">기록 없이 지도에서 내 위치만 보기</button>
       <button class="lnk sosl" id="b-where">📍 119에 알릴 내 위치 번호 보기</button>
@@ -206,6 +212,14 @@ details.more .btn{margin-top:4px}
     <button class="btn sec" id="b-gpx">여등모용 파일(GPX) 저장</button>
   </details>
   <button class="btn dark" id="b-done">닫기</button>
+</dialog>
+
+<dialog id="d-guide">
+  <h3>따라갈 길 고르기</h3>
+  <p>고른 길이 지도에 <b style="color:#2f7fd8">파란 선</b>으로 나와요. 그 길에서 많이 벗어나면 휴대폰이 떨리고 알려 줘요.</p>
+  <div id="guide-list"></div>
+  <label class="btn sec" for="guide-file" style="margin-top:12px">GPX 파일 고르기 (트랭글·램블러 등)</label><input type="file" id="guide-file" accept=".gpx,application/gpx+xml,application/xml,text/xml,application/octet-stream" hidden>
+  <button class="lnk" id="b-guide-close" style="width:100%;margin-top:6px">닫기</button>
 </dialog>
 
 <dialog id="d-loc">
@@ -322,7 +336,7 @@ function stopWatch(){if(watch!=null)try{navigator.geolocation.clearWatch(watch)}
 function status(t,c){const g=$('#gps');g.className='pill '+(c||'');g.textContent=t}
 function onErr(e){if(e.code===1){status('위치 사용이 막혀 있어요','bad');banner('위치 사용이 꺼져 있어요. 주소창 왼쪽 자물쇠(또는 ⓘ) → 권한 → 위치 → 허용으로 바꾼 뒤 이 페이지를 새로고침해 주세요.')}else if(!fix)status(e.code===3?'GPS 찾는 중… 하늘이 보이는 곳으로':'GPS를 못 잡았어요. 다시 찾는 중…','warn')}
 function onPos(p){const c=p.coords;fix={la:c.latitude,lo:c.longitude,acc:c.accuracy||999,el:c.altitude==null||!isFinite(c.altitude)?null:c.altitude-GEO,t:p.timestamp||Date.now()};
- gpsPill();if(rec&&!viewOnly){addPt(fix);checkPeak(fix)}if(document.body.classList.contains("running"))prefetch(fix.la,fix.lo);
+ gpsPill();if(rec&&!viewOnly){addPt(fix);checkPeak(fix);offCheck(fix)}if(document.body.classList.contains("running"))prefetch(fix.la,fix.lo);
  if(!mv)mapInit(fix.la,fix.lo);else if(follow){mv.la=fix.la;mv.lo=fix.lo}
  if($('#d-loc').open)locFill();
  frame();update()}
@@ -375,6 +389,27 @@ function battChk(){awakeTxt();dimTick();if(!batt||batt.charging||!rec||viewOnly|
 /* ---------- 출발할 때 둘레 지도를 미리 받아 둠 (산속에서 인터넷이 끊겨도 보이게) ---------- */
 function prefetch(la,lo){if(prefetch.k)return;const y=Math.floor(la/MAPT),x=Math.floor(lo/MAPT);prefetch.k=y+'_'+x;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const k=(y+dy)+'_'+(x+dx);if(MAPK.has(k))mapTile(k).catch(()=>{})}}
 
+/* ---------- 따라갈 길: 지난 기록이나 GPX 파일을 파란 선으로 보여 주고, 많이 벗어나면 알림 ---------- */
+let guideSel=ls.get('gps-guide',null);
+function thin(segs){const out=[];let n=0;for(const sg of segs){const o=[];let L=null;for(const q of sg){if(L&&hav(L[0],L[1],q[0],q[1])<8)continue;L=[r6(q[0]),r6(q[1])];o.push(L)}if(o.length>1){out.push(o);n+=o.length}}
+ if(n>1500){const k=Math.ceil(n/1500);return out.map(o=>o.filter((q,i)=>i%k===0||i===o.length-1))}return out}
+function guideKm(segs){let m=0;for(const o of segs)for(let i=1;i<o.length;i++)m+=hav(o[i-1][0],o[i-1][1],o[i][0],o[i][1]);return m/1000}
+function guideSet(g){guideSel=g;if(g)ls.set('gps-guide',g);else ls.del('gps-guide');guideShow()}
+function guideShow(){$('#gsel-t').textContent=guideSel?`따라갈 길: ${guideSel.name} · ${guideSel.km.toFixed(1)}km`:'';$('#b-guide').textContent=guideSel?'바꾸기':'따라갈 길 고르기 (안 골라도 돼요)';$('#b-guide-x').hidden=!guideSel}
+function guideOpen(){const L=ls.get('gps-list',[]);$('#guide-list').innerHTML=L.length?'<p style="margin:10px 0 0;font-weight:700;color:var(--ink)">지난 기록에서 고르기</p>'+L.slice(0,12).map((x,i)=>`<button class="gpick" data-gi="${i}"><b>${esc(x.mt||'산행')}</b><small>${esc(dlab(x.start).replace(/ \d+:\d+$/,''))} · ${(x.m/1000).toFixed(1)}km</small></button>`).join(''):'<p class="empty" style="margin:10px 0 0">아직 지난 기록이 없어요. 한 번 기록하고 나면 그 길을 다음에 따라갈 수 있어요.</p>';$('#d-guide').showModal()}
+$('#b-guide').onclick=guideOpen;$('#b-guide-x').onclick=()=>{guideSet(null);toast('따라갈 길을 뺐어요')};$('#b-guide-close').onclick=()=>$('#d-guide').close();
+$('#guide-list').addEventListener('click',e=>{const b=e.target.closest('[data-gi]');if(!b)return;const r=ls.get('gps-list',[])[+b.dataset.gi];if(!r||r.pts.length<2)return;const segs=thin([r.pts.map(p=>[p[1],p[2]])]);
+ guideSet({name:`${r.mt||'산행'} ${dlab(r.start).replace(/ \d+:\d+$/,'')}`,km:guideKm(segs),segs});if(!$('#mt').value.trim()&&r.mt)$('#mt').value=r.mt;$('#d-guide').close();toast('따라갈 길을 골랐어요')});
+$('#guide-file').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;let g=null;try{g=Poster.parseGpx(await f.text())}catch(x){g=null}
+ if(!g){toast('길 파일을 읽지 못했어요. GPX 파일을 골라 주세요');return}const segs=thin(g.segs.map(sg=>sg.map(q=>[q.la,q.lo])));if(!segs.length){toast('파일 안에 길이 없어요');return}
+ const nm=(f.name||'GPX').replace(/\.gpx$/i,'').slice(0,24);guideSet({name:nm,km:guideKm(segs),segs});$('#d-guide').close();toast('따라갈 길을 골랐어요')};
+function offDist(la,lo,segs){const kx=Math.cos(la*Math.PI/180)*111320,ky=110574;let best=1e12;
+ for(const o of segs)for(let i=1;i<o.length;i++){const ax=(o[i-1][1]-lo)*kx,ay=(o[i-1][0]-la)*ky,bx=(o[i][1]-lo)*kx,by=(o[i][0]-la)*ky,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));const px=ax+t*dx,py=ay+t*dy,d=px*px+py*py;if(d<best)best=d}
+ return Math.sqrt(best)}
+function offCheck(f){const G=rec&&rec.guide;if(!G||viewOnly||f.acc>50)return;const d=offDist(f.la,f.lo,G.segs),lim=Math.max(60,f.acc*1.5);rec.off=Math.round(d);
+ if(d>lim){rec.offN=(rec.offN||0)+1;if(rec.offN>=3&&!rec.offW){rec.offW=1;save(true);buzz();banner(`길을 벗어난 것 같아요. 따라가는 길(파란 선)에서 약 ${kmTxt(d)} 떨어져 있어요. 지도를 보고 파란 선 쪽으로 가세요.`)}}
+ else if(d<35){rec.offN=0;if(rec.offW){rec.offW=0;save(true);banner('다시 따라가는 길로 돌아왔어요.','peak')}}}
+
 /* ---------- 화면 바꾸기 ---------- */
 function showRun(vo){viewOnly=vo;document.body.classList.add('running');document.body.classList.toggle('view',vo);$('#r-title').textContent=vo?'내 위치 보기':(rec&&rec.mt?`${rec.mt} 기록 중`:'산행 기록 중');$('#b-end').textContent=vo?'닫기':'기록 끝내기';$('#banner').classList.remove('on');
  follow=true;$('#me').classList.remove('on');requestAnimationFrame(()=>{if(mv)mapView();else if(rec&&rec.pts.length){const L=rec.pts[rec.pts.length-1];mapInit(L[1],L[2])}else blit()});
@@ -383,8 +418,8 @@ function showIdle(){dimSet(false);if(history.state&&history.state.g){skipPop=tru
 function renderIdle(){const r=ls.get('gps-cur',null);$('#resume').hidden=!r;if(r)$('#resume-t').textContent=`${r.mt||'산행'} · ${dlab(r.start)} 출발 · ${(r.m/1000).toFixed(2)}km`;
  const L=ls.get('gps-list',[]);$('#list').innerHTML=L.length?L.map((x,i)=>`<div class="rec"><div><b>${esc(x.mt||'산행')}</b><small>${esc(dlab(x.start))} · ${(x.m/1000).toFixed(1)}km · ${hmk(x.end-x.start)}</small></div><div class="acts"><button class="chip main" data-o="${i}">지나온 길 사진 보기</button><button class="chip x" data-x="${i}" aria-label="${esc(x.mt||'산행')} 기록 지우기">지우기</button></div></div>`).join(''):'<p class="empty">아직 기록이 없어요.</p>'}
 
-function startRec(){const mt=$('#mt').value.trim();ls.set('gps-mt',mt);rec={id:'g'+Date.now().toString(36),mt,start:Date.now(),pts:[],m:0,gain:0,eRef:null,gap:0};save(true);showRun(false)}
-function endRec(){if(!rec)return;stopWatch();rec.end=Date.now();const L=ls.get('gps-list',[]);const r={id:rec.id,mt:rec.mt,start:rec.start,end:rec.end,m:rec.m,gain:rec.gain,pts:rec.pts,peaks:rec.peaks||[]};L.unshift(r);
+function startRec(){const mt=$('#mt').value.trim();ls.set('gps-mt',mt);rec={id:'g'+Date.now().toString(36),mt,start:Date.now(),pts:[],m:0,gain:0,eRef:null,gap:0};if(guideSel)rec.guide=guideSel;save(true);showRun(false)}
+function endRec(){if(!rec)return;stopWatch();if(rec.guide)guideSet(null);rec.end=Date.now();const L=ls.get('gps-list',[]);const r={id:rec.id,mt:rec.mt,start:rec.start,end:rec.end,m:rec.m,gain:rec.gain,pts:rec.pts,peaks:rec.peaks||[]};L.unshift(r);
  let ok=ls.set('gps-list',L);while(!ok&&L.length>1){L.pop();ok=ls.set('gps-list',L)}if(!ok)toast('휴대폰 저장 공간이 부족해서 기록을 저장하지 못했어요. 바로 GPX 파일로 저장해 주세요');
  ls.del('gps-cur');const done=rec;rec=null;showIdle();openDone(done)}
 function openDone(r,past){done=r;$('#dd-t').textContent=past?`${r.mt||'산행'} · ${dlab(r.start)}`:`${r.mt||'산행'} 수고하셨어요!`;{const rs=restMs(r),pk=(r.peaks||[]).slice().sort((a,b)=>b.ele-a.ele);$('#dd-sum').textContent=`${(r.m/1000).toFixed(1)}km · ${hmk(r.end-r.start)}${rs>=300e3&&rs<r.end-r.start?` (쉰 시간 ${hmk(rs)})`:''} · 오른 높이 ${Math.round(r.gain).toLocaleString('ko-KR')}m`+(pk.length?`\n지나간 봉우리: ${pk.slice(0,3).map(q=>q.n).join(', ')}${pk.length>3?` 외 ${pk.length-3}곳`:''}`:'')}
@@ -506,6 +541,8 @@ function blit(){if(!mvis){const {W,H}=wh(),dpr=Math.min(2,devicePixelRatio||1),c
  if(!mv){x.fillStyle='#6b6054';x.font='600 16px system-ui,sans-serif';x.textAlign='center';x.fillText('GPS로 내 위치를 찾는 중…',W/2,H/2);x.textAlign='left';return}
  const f=mapFit();if(f){x.imageSmoothingEnabled=true;x.drawImage(mb.cv,f.cx-f.w/2,f.cy-f.h/2,f.w,f.h)}
  const kx=Math.cos(mv.la*Math.PI/180),zx=kx*111.32*mv.z,zy=110.57*mv.z,P=(a,o)=>[W/2+(o-mv.lo)*zx,H/2-(a-mv.la)*zy];
+ /* 따라갈 길 */
+ {const G=rec&&!viewOnly?rec.guide:guideSel;if(G&&G.segs){x.lineJoin='round';x.lineCap='round';x.beginPath();for(const o of G.segs)o.forEach((q,i)=>{const c=P(q[0],q[1]);i?x.lineTo(c[0],c[1]):x.moveTo(c[0],c[1])});x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=9;x.stroke();x.strokeStyle='rgba(47,127,216,.85)';x.lineWidth=5;x.setLineDash([12,8]);x.stroke();x.setLineDash([])}}
  /* 지나온 길 */
  const pts=rec&&!viewOnly?rec.pts:[];if(pts.length>1){x.lineJoin='round';x.lineCap='round';x.beginPath();pts.forEach((p,i)=>{const q=P(p[1],p[2]);i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1])});x.strokeStyle='rgba(255,255,255,.95)';x.lineWidth=9;x.stroke();x.strokeStyle='#5b2bb5';x.lineWidth=5;x.stroke()}
  if(pts.length){const q=P(pts[0][1],pts[0][2]);x.beginPath();x.arc(q[0],q[1],8,0,7);x.fillStyle='#1f7a45';x.fill();x.lineWidth=3;x.strokeStyle='#fff';x.stroke();x.font='800 13px system-ui,sans-serif';x.lineWidth=4;x.strokeText('출발',q[0]+11,q[1]+5);x.fillStyle='#1f7a45';x.fillText('출발',q[0]+11,q[1]+5)}
@@ -563,7 +600,7 @@ $('#b-loc').onclick=()=>{locFill();$('#d-loc').showModal()};
 $('#b-loc-close').onclick=()=>$('#d-loc').close();
 $('#b-loc-copy').onclick=async()=>{if(!fix){toast('아직 GPS를 못 잡았어요');return}const t=locMsg();try{await navigator.clipboard.writeText(t);toast('복사했어요. 문자나 카톡에 붙여넣으세요')}catch(e){prompt('아래 글을 길게 눌러 복사하세요',t)}};
 $('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=ls.get('gps-list',[]);if(b.dataset.o!=null)openDone(L[+b.dataset.o],true);else if(b.dataset.p!=null)savePic(L[+b.dataset.p]);else if(b.dataset.g!=null)saveGpx(L[+b.dataset.g]);else if(b.dataset.x!=null){const i=+b.dataset.x;if(confirm(`${L[i].mt||'산행'} (${dlab(L[i].start)}) 기록을 지울까요?`)){L.splice(i,1);ls.set('gps-list',L);renderIdle()}}});
-renderIdle();
+renderIdle();guideShow();
 /* 카카오톡·네이버 같은 앱 안의 브라우저면 크롬으로 열라고 안내 */
 {const ua=navigator.userAgent,kakao=/KAKAOTALK/i.test(ua),other=/NAVER\(inapp|; wv\)|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(ua);
  if(kakao||other){const u=location.href.replace(/#.*$/,''),el=$('#inapp');el.hidden=false;
