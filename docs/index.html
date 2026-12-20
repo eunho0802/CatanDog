@@ -350,13 +350,13 @@ function onPos(p){const c=p.coords;fix={la:c.latitude,lo:c.longitude,acc:c.accur
  if($('#d-loc').open)locFill();
  frame();update()}
 function addPt(f){if(f.acc>50)return;const P=rec.pts,L=P[P.length-1],s=Math.round((f.t-rec.start)/1000),pt=[s,r6(f.la),r6(f.lo),f.el==null?null:Math.round(f.el)];
- if(!L){P.push(pt);if(f.el!=null)rec.eRef=f.el;save(true);return}
+ if(!L){P.push(pt);if(pt[3]!=null)rec.eRef=pt[3];save(true);return}
  const d=hav(L[1],L[2],f.la,f.lo),dt=s-L[0];
  if(d<Math.max(5,f.acc*.5))return;                 // 제자리 흔들림
  if(dt>0&&dt<120&&d/dt>12)return;                  // 순간 튐 (시속 43km보다 빠르면 버림)
  if(dt>90)rec.gap=(rec.gap||0)+dt;
  P.push(pt);rec.m+=d;
- if(f.el!=null){if(rec.eRef==null)rec.eRef=f.el;else if(f.el-rec.eRef>=4){rec.gain+=f.el-rec.eRef;rec.eRef=f.el}else if(rec.eRef-f.el>=4)rec.eRef=f.el}
+ const e=pt[3];if(e!=null){if(rec.eRef==null)rec.eRef=e;else if(e-rec.eRef>=4){rec.gain+=e-rec.eRef;rec.eRef=e}else if(rec.eRef-e>=4)rec.eRef=e}
  save()}
 
 /* ---------- 화면 켜 두기 ---------- */
@@ -488,7 +488,7 @@ async function routeImg(g,h){try{await Promise.all(['72px "Black Han Sans"','700
  x.lineWidth=9;for(const L of lines)for(let j=1;j<L.length;j++){const a=L[j-1],b=L[j];x.beginPath();x.moveTo(X(a),Y(a));x.lineTo(X(b),Y(b));x.strokeStyle=isFinite(b.e)&&g.max!==null?mix((b.e-lo)/span):MINT;x.stroke()}
  const s0=pts[0],s1=pts[pts.length-1],loop=Math.hypot(X(s0)-X(s1),Y(s0)-Y(s1))<40;
  const dot=(p,col)=>{x.beginPath();x.arc(X(p),Y(p),14,0,7);x.fillStyle=col;x.fill();x.lineWidth=5;x.strokeStyle='#fff';x.stroke()};
- if(g.top){const px=X(g.top),py=Y(g.top);x.beginPath();x.moveTo(px,py-24);x.lineTo(px+20,py+12);x.lineTo(px-20,py+12);x.closePath();x.fillStyle='#fff';x.fill();x.lineWidth=4;x.strokeStyle=BG;x.stroke();pill(px,py-8,`정상 ${g.max.toLocaleString('ko-KR')}m`,'#fff','#1d4a37',true)}
+ if(g.top){const px=X(g.top),py=Y(g.top);x.beginPath();x.moveTo(px,py-24);x.lineTo(px+20,py+12);x.lineTo(px-20,py+12);x.closePath();x.fillStyle='#fff';x.fill();x.lineWidth=4;x.strokeStyle=BG;x.stroke();pill(px,py-8,`${g.topName||'가장 높은 곳'} ${g.max.toLocaleString('ko-KR')}m`,'#fff','#1d4a37',true)}
  dot(s0,'#2f8a5f');pill(X(s0),Y(s0),loop?'출발 · 도착':'출발','#2f8a5f','#fff',false);if(!loop){dot(s1,ACC);pill(X(s1),Y(s1),'도착',ACC,'#fff',false)}
  const ppm=sc/111320,step=[50,100,200,500,1000,2000,5000,10000,20000].find(v=>v*ppm>=110)||20000,gs=step*ppm;
  x.fillStyle='rgba(255,255,255,.7)';x.fillRect(M.x+10,M.y+M.h-14,gs,5);x.fillRect(M.x+10,M.y+M.h-26,4,17);x.fillRect(M.x+6+gs,M.y+M.h-26,4,17);x.font='500 22px '+BF;x.fillText(step>=1000?step/1000+'km':step+'m',M.x+10,M.y+M.h-34);
@@ -508,8 +508,8 @@ async function routeImg(g,h){try{await Promise.all(['72px "Black Han Sans"','700
  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',0.9))}
 return {parseGpx,routeImg}})();
 const picC={};
-function posterOf(r){if(picC[r.id])return picC[r.id];const g=Poster.parseGpx(gpx(r));if(!g)return Promise.reject(new Error('gpx'));let pk=(r.peaks||[]).filter(q=>q.ele>0).sort((a,b)=>b.ele-a.ele)[0];if(pk&&!(g.max==null||pk.ele>=g.max-25))pk=null;if(pk){g.top={la:pk.la,lo:pk.lo,e:pk.ele};g.max=pk.ele;if(g.min!=null&&g.min>pk.ele)g.min=pk.ele}
- g.start=r.start;g.end=r.end;
+function posterOf(r){if(picC[r.id])return picC[r.id];const g=Poster.parseGpx(gpx(r));if(!g)return Promise.reject(new Error('gpx'));let pk=(r.peaks||[]).filter(q=>q.ele>0).sort((a,b)=>b.ele-a.ele)[0];if(pk&&!(g.max==null||pk.ele>=g.max-25))pk=null;if(pk){g.top={la:pk.la,lo:pk.lo,e:pk.ele};g.max=pk.ele;g.topName=pk.n;if(g.min!=null&&g.min>pk.ele)g.min=pk.ele}
+ g.start=r.start;g.end=r.end;if(r.m>0)g.km=r.m/1000;if(g.max!=null&&r.gain>=0)g.gain=Math.round(r.gain);
  const p=Poster.routeImg(g,{mountain:r.mt||pk&&pk.n||'산행',date:ymd(r.start),hours:(r.end-r.start)/36e5});picC[r.id]=p;p.catch(()=>{delete picC[r.id]});return p}
 const stamp=r=>{const d=new Date(r.start);return `${ymd(r.start)}_${pad(d.getHours())}${pad(d.getMinutes())}`};
 function dlBlob(bl,nm){const u=URL.createObjectURL(bl),a=document.createElement('a');a.href=u;a.download=nm;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
