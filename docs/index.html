@@ -328,7 +328,12 @@ function restMs(r,now){let t=0;const P=r.pts;for(let i=1;i<P.length;i++){const d
 let rec=ls.get('gps-cur',null);      // 기록 중인 산행 {id,mt,start,pts:[[초,위도,경도,높이]],m,gain,eRef,gap}
 let viewOnly=false,fix=null,watch=null,wake=null,hiddenAt=0,lastSave=0,tick=0,batt=null,dimOn=false,dimMv=0,holdT=0,skipPop=false;
 
-function save(force){if(!rec)return;const now=Date.now();if(!force&&now-lastSave<15000)return;lastSave=now;if(!ls.set('gps-cur',rec))toast('휴대폰 저장 공간이 부족해요. 지난 기록을 몇 개 지워 주세요')}
+/* 저장 공간이 꽉 차면: 오래된 기록(최근 3개 빼고)의 점을 솎고, 그래도 모자라면 가장 오래된 기록부터 지움 */
+let roomDropped=0;
+function roomStep(){const L=ls.get('gps-list',[]);for(let i=L.length-1;i>=3;i--){const o=L[i];if(o.pts&&o.pts.length>200){o.pts=o.pts.filter((q,j)=>j%3===0||j===o.pts.length-1);return ls.set('gps-list',L)}}
+ if(L.length>3){L.pop();roomDropped++;return ls.set('gps-list',L)}return false}
+function setRoomy(k,v){let ok=ls.set(k,v);for(let n=0;!ok&&n<60&&roomStep();n++)ok=ls.set(k,v);if(roomDropped){const d=roomDropped;roomDropped=0;setTimeout(()=>toast(`저장 공간이 모자라서 가장 오래된 기록 ${d}개를 지웠어요`),400)}return ok}
+function save(force){if(!rec)return;const now=Date.now();if(!force&&now-lastSave<15000)return;lastSave=now;if(!setRoomy('gps-cur',rec)&&!save.warned){save.warned=1;toast('휴대폰 저장 공간이 부족해요. 기록은 화면에 계속 남아 있으니 끝나면 꼭 사진을 저장해 주세요')}}
 function gpsPill(){const g=$('#gps');if(!fix){g.className='pill';g.textContent='GPS 찾는 중…';return}const a=Math.round(fix.acc);if(a<=15){g.className='pill ok';g.textContent=`GPS 잘 잡혀요 ±${a}m`}else if(a<=50){g.className='pill warn';g.textContent=`GPS 보통 ±${a}m`}else{g.className='pill bad';g.textContent=`GPS 약해요 ±${a}m`}}
 
 /* ---------- GPS ---------- */
@@ -423,8 +428,10 @@ function renderIdle(){const r=ls.get('gps-cur',null);$('#resume').hidden=!r;if(r
 
 function startRec(){const mt=$('#mt').value.trim();ls.set('gps-mt',mt);rec={id:'g'+Date.now().toString(36),mt,start:Date.now(),pts:[],m:0,gain:0,eRef:null,gap:0};if(guideSel)rec.guide=guideSel;save(true);showRun(false)}
 function endRec(){if(!rec)return;stopWatch();if(rec.guide)guideSet(null);rec.end=Date.now();const L=ls.get('gps-list',[]);const r={id:rec.id,mt:rec.mt,start:rec.start,end:rec.end,m:rec.m,gain:rec.gain,pts:rec.pts,peaks:rec.peaks||[]};L.unshift(r);
- let ok=ls.set('gps-list',L);while(!ok&&L.length>1){L.pop();ok=ls.set('gps-list',L)}if(!ok)toast('휴대폰 저장 공간이 부족해서 기록을 저장하지 못했어요. 바로 GPX 파일로 저장해 주세요');
- ls.del('gps-cur');const done=rec;rec=null;showIdle();openDone(done)}
+ ls.del('gps-cur');let ok=ls.set('gps-list',L);
+ for(let n=0;!ok&&n<60;n++){let i=L.length-1;while(i>=3&&!(L[i].pts&&L[i].pts.length>200))i--;if(i>=3){const o=L[i];o.pts=o.pts.filter((q,j)=>j%3===0||j===o.pts.length-1)}else if(L.length>1){L.pop();roomDropped++}else break;ok=ls.set('gps-list',L)}
+ if(!ok){ls.set('gps-cur',rec);setTimeout(()=>toast('저장 공간이 모자라요. 아래 ‘갤러리에 사진 저장’을 꼭 눌러 두세요'),400)}else if(roomDropped){const d=roomDropped;roomDropped=0;setTimeout(()=>toast(`저장 공간이 모자라서 가장 오래된 기록 ${d}개를 지웠어요`),400)}
+ const done=rec;rec=null;showIdle();openDone(done)}
 function openDone(r,past){done=r;$('#dd-t').textContent=past?`${r.mt||'산행'} · ${dlab(r.start)}`:`${r.mt||'산행'} 수고하셨어요!`;{const rs=restMs(r),pk=(r.peaks||[]).slice().sort((a,b)=>b.ele-a.ele);$('#dd-sum').textContent=`${(r.m/1000).toFixed(1)}km · ${hmk(r.end-r.start)}${rs>=300e3&&rs<r.end-r.start?` (쉰 시간 ${hmk(rs)})`:''} · 오른 높이 ${Math.round(r.gain).toLocaleString('ko-KR')}m`+(pk.length?`\n지나간 봉우리: ${pk.slice(0,3).map(q=>q.n).join(', ')}${pk.length>3?` 외 ${pk.length-3}곳`:''}`:'')}
  const pv=$('#dd-pv'),bp=$('#b-pic'),bs=$('#b-share');bp.disabled=true;bs.hidden=true;$('#b-gpx').disabled=r.pts.length<2;$('#d-done').showModal();
  if(r.pts.length<2){pv.innerHTML='<span>기록된 길이 너무 짧아요</span>';bp.textContent='기록된 길이 너무 짧아요';return}
