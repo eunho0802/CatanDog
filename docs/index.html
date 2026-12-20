@@ -345,10 +345,10 @@ function banner(t,k){const b=$('#banner');b.textContent=t;b.className='banner on
 /* ---------- 숫자 ---------- */
 function update(){sunTick();goalTick();dimTick();if(fix&&fix.el!=null)$('#s-ele').textContent=`${Math.round(fix.el).toLocaleString('ko-KR')}m`;
  if(!rec||viewOnly)return;const ms=Date.now()-rec.start;$('#s-km').textContent=(rec.m/1000).toFixed(2);$('#s-time').textContent=hm(ms);$('#s-gain').textContent=Math.round(rec.gain).toLocaleString('ko-KR')+'m';
- {const P=rec.pts,L=P[P.length-1],idle=L?(Date.now()-rec.start)/1000-L[0]:0;$('#s-rest').textContent=L&&idle>180&&fix&&fix.acc<=50?`쉬는 중 ${Math.floor(idle/60)}분`:''}$('#s-pts').textContent=rec.pts.length>1?'':'출발점 찾는 중'}
+ {const P=rec.pts,L=P[P.length-1],idle=L?(Date.now()-rec.start)/1000-L[0]:0;$('#s-rest').textContent=L&&idle>180&&fix&&fix.acc<=50?`쉬는 중 ${Math.floor(idle/60)}분`:''}$('#s-pts').textContent=rec.pts.length?'':'출발점 찾는 중'}
 
 function sunTick(){const c=$('#c-sun');if(!fix){$('#s-sun').textContent='–';$('#s-sunt').textContent='';return}const ss=sunsetAt(fix.la,fix.lo,Date.now());if(ss==null)return;const left=ss-Date.now(),d=new Date(ss);
- $('#s-sunt').textContent=`해 지는 시각 ${pad(d.getHours())}:${pad(d.getMinutes())}`;$('#s-sun').textContent=left>0?hmk(left):'해 졌어요';c.classList.toggle('hot',left<3600e3);
+ $('#s-sunt').textContent=`해 지는 시각 ${pad(d.getHours())}:${pad(d.getMinutes())}`;$('#s-sun').textContent=left>0?hmk(left):'지났어요';c.classList.toggle('hot',left<3600e3);
  if(rec&&!viewOnly){rec.sw=rec.sw||{};for(const m of [60,30])if(left>0&&left<=m*60e3&&!rec.sw[m]){rec.sw[m]=1;save(true);buzz();banner(`해 지기까지 ${m===60?'1시간':'30분'} 남았어요. 산에서는 해가 지면 금방 어두워져요. 슬슬 내려가세요.`);break}}}
 
 /* ---------- 화면 어둡게: 갤럭시 화면은 검은색을 보여 줄 때 전기를 거의 안 써요 ---------- */
@@ -357,7 +357,7 @@ function dimSet(on){if(on===dimOn)return;dimOn=on;const d=$('#dim');d.hidden=!on
  if(on){$('#dm-h').innerHTML=viewOnly?HOLD.replace('기록은 계속되고 있어요','내 위치를 계속 찾고 있어요'):HOLD;dimTick();history.pushState({g:1,dim:1},'');dimMv=setInterval(()=>{const x=$('#dimin');x.style.top=(32+Math.random()*24)+'%';x.style.left=(42+Math.random()*16)+'%'},60000)}
  else{if(history.state&&history.state.dim){skipPop=true;history.back()}frame()}}
 function dimTick(){if(!dimOn)return;const run=rec&&!viewOnly;$('#dm-km').textContent=run?`${(rec.m/1000).toFixed(2)}km`:'내 위치 보기';$('#dm-t').textContent=run?`걸은 시간 ${hm(Date.now()-rec.start)}`:'';
- const sn=$('#s-sun').textContent;$('#dm-x').textContent=!fix?'GPS 찾는 중…':sn&&sn!=='–'?(sn==='해 졌어요'?sn:`해 지기까지 ${sn}`):'';$('#dm-b').textContent=batt?`배터리 ${Math.round(batt.level*100)}%`:'';const gl=$('#goal');$('#dm-g').textContent=gl.hidden?'':gl.textContent}
+ const sn=$('#s-sun').textContent;$('#dm-x').textContent=!fix?'GPS 찾는 중…':sn&&sn!=='–'?(sn==='지났어요'?'해가 졌어요':`해 지기까지 ${sn}`):'';$('#dm-b').textContent=batt?`배터리 ${Math.round(batt.level*100)}%`:'';const gl=$('#goal');$('#dm-g').textContent=gl.hidden?'':gl.textContent}
 {const d=$('#dim'),rel=()=>{if(!holdT)return;clearTimeout(holdT);holdT=0;d.classList.remove('hold');$('#dm-h').innerHTML=HOLD};
  d.addEventListener('pointerdown',e=>{e.preventDefault();d.classList.add('hold');$('#dm-h').textContent='그대로 계속 누르고 계세요…';clearTimeout(holdT);holdT=setTimeout(()=>{holdT=0;dimSet(false)},900)});
  ['pointerup','pointercancel','pointerleave'].forEach(t=>d.addEventListener(t,rel));d.addEventListener('contextmenu',e=>e.preventDefault())}
