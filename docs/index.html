@@ -65,6 +65,7 @@ body.running #run{display:flex}
 .view .stats .rq{display:none}
 .view .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 .stats small.sub{font-size:12px;font-weight:600;margin-top:1px}
+#s-sun{white-space:normal;line-height:1.15;display:block}
 #c-sun.hot{background:#fde2df}#c-sun.hot i{color:var(--bad)}
 .banner.peak{background:#e3f3e8;color:#14462b;font-weight:700;font-size:17px}
 .banner{background:#fff6dc;color:#5c4300;font-size:15px;padding:8px 14px;display:none}
@@ -77,7 +78,19 @@ body.running #run{display:flex}
 #me.on{display:block}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#fff}
 .bar .btn{min-height:54px;font-size:18px}
-.awake{font-size:13px;color:var(--mute);padding:0 14px 4px;background:#fff}
+.awake{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);padding:4px 12px 4px 14px;background:#fff}
+.awake span{flex:1;min-width:0}
+.dimb{flex:none;min-height:40px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-size:15px;font-weight:800}
+#dim{position:fixed;inset:0;z-index:50;background:#000;color:#707070;touch-action:none;user-select:none;-webkit-user-select:none}
+.dimin{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:min(320px,88vw);text-align:center;transition:top 2s,left 2s}
+#dm-km{display:block;font-size:46px;font-weight:900;color:#8c8c8c;letter-spacing:-1px}
+.dmh b{color:#b5b5b5}
+.dimin span{display:block;font-size:19px;font-weight:700;margin-top:6px}
+.dimin span:empty{display:none}
+#dm-msg{color:#c9a227;font-size:17px;font-weight:700;margin:16px 0 0}
+#dm-msg:empty{display:none}
+.dmh{font-size:15px;line-height:1.55;margin:26px 0 0}
+#dim.hold .dmh{color:#e6e6e6}
 /* 대화창 */
 dialog{border:0;border-radius:22px;padding:22px;width:min(480px,calc(100vw - 24px));color:var(--ink)}
 dialog::backdrop{background:rgba(10,20,15,.55)}
@@ -146,9 +159,11 @@ details.more .btn{margin-top:4px}
     <div class="mz"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button></div>
     <button id="me">◎ 내 위치로</button>
   </div>
-  <div class="awake" id="awake"></div>
+  <div class="awake"><span id="awake"></span><button class="dimb" id="b-dim">🌙 화면 어둡게</button></div>
   <div class="bar"><button class="btn sec" id="b-loc">119에 알릴 내 위치</button><button class="btn dark" id="b-end">기록 끝내기</button></div>
 </div>
+
+<div id="dim" hidden><div class="dimin" id="dimin"><b id="dm-km"></b><span id="dm-t"></span><span id="dm-x"></span><span id="dm-b"></span><p id="dm-msg"></p><p class="dmh" id="dm-h"></p></div></div>
 
 <dialog id="d-end">
   <h3>기록을 끝낼까요?</h3>
@@ -259,7 +274,7 @@ function restMs(r,now){let t=0;const P=r.pts;for(let i=1;i<P.length;i++){const d
 
 /* ---------- 상태 ---------- */
 let rec=ls.get('gps-cur',null);      // 기록 중인 산행 {id,mt,start,pts:[[초,위도,경도,높이]],m,gain,eRef,gap}
-let viewOnly=false,fix=null,watch=null,wake=null,hiddenAt=0,lastSave=0,tick=0;
+let viewOnly=false,fix=null,watch=null,wake=null,hiddenAt=0,lastSave=0,tick=0,batt=null,dimOn=false,dimMv=0,holdT=0,skipPop=false;
 
 function save(force){if(!rec)return;const now=Date.now();if(!force&&now-lastSave<15000)return;lastSave=now;if(!ls.set('gps-cur',rec))toast('휴대폰 저장 공간이 부족해요. 지난 기록을 몇 개 지워 주세요')}
 function gpsPill(){const g=$('#gps');if(!fix){g.className='pill';g.textContent='GPS 찾는 중…';return}const a=Math.round(fix.acc);if(a<=15){g.className='pill ok';g.textContent=`GPS 잘 잡혀요 ±${a}m`}else if(a<=50){g.className='pill warn';g.textContent=`GPS 보통 ±${a}m`}else{g.className='pill bad';g.textContent=`GPS 약해요 ±${a}m`}}
@@ -272,7 +287,7 @@ function stopWatch(){if(watch!=null)try{navigator.geolocation.clearWatch(watch)}
 function status(t,c){const g=$('#gps');g.className='pill '+(c||'');g.textContent=t}
 function onErr(e){if(e.code===1){status('위치 사용이 막혀 있어요','bad');banner('위치 사용이 꺼져 있어요. 주소창 왼쪽 자물쇠(또는 ⓘ) → 권한 → 위치 → 허용으로 바꾼 뒤 이 페이지를 새로고침해 주세요.')}else if(!fix)status(e.code===3?'GPS 찾는 중… 하늘이 보이는 곳으로':'GPS를 못 잡았어요. 다시 찾는 중…','warn')}
 function onPos(p){const c=p.coords;fix={la:c.latitude,lo:c.longitude,acc:c.accuracy||999,el:c.altitude==null||!isFinite(c.altitude)?null:c.altitude-GEO,t:p.timestamp||Date.now()};
- gpsPill();if(rec&&!viewOnly){addPt(fix);checkPeak(fix)}
+ gpsPill();if(rec&&!viewOnly){addPt(fix);checkPeak(fix)}if(document.body.classList.contains("running"))prefetch(fix.la,fix.lo);
  if(!mv)mapInit(fix.la,fix.lo);else if(follow){mv.la=fix.la;mv.lo=fix.lo}
  frame();update()}
 function addPt(f){if(f.acc>50)return;const P=rec.pts,L=P[P.length-1],s=Math.round((f.t-rec.start)/1000),pt=[s,r6(f.la),r6(f.lo),f.el==null?null:Math.round(f.el)];
@@ -287,12 +302,12 @@ function addPt(f){if(f.acc>50)return;const P=rec.pts,L=P[P.length-1],s=Math.roun
 
 /* ---------- 화면 켜 두기 ---------- */
 async function keepAwake(){try{if('wakeLock' in navigator&&!wake&&!document.hidden){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null;awakeTxt()})}}catch(e){wake=null}awakeTxt()}
-function awakeTxt(){$('#awake').textContent=wake?'화면이 저절로 꺼지지 않게 해 두었어요. 전원 버튼은 누르지 마세요.':'이 휴대폰은 화면 꺼짐을 막을 수 없어요. 설정에서 화면 자동 꺼짐 시간을 길게 해 주세요.'}
+function awakeTxt(){$('#awake').textContent=(batt?`배터리 ${Math.round(batt.level*100)}% · `:'')+(wake?'화면이 저절로 꺼지지 않게 해 두었어요. 전원 버튼은 누르지 마세요.':'이 휴대폰은 화면 꺼짐을 막을 수 없어요. 설정에서 화면 자동 꺼짐 시간을 길게 해 주세요.')}
 document.addEventListener('visibilitychange',()=>{if(!document.body.classList.contains('running'))return;if(document.hidden){hiddenAt=Date.now();save(true)}else{const off=hiddenAt?Date.now()-hiddenAt:0;hiddenAt=0;startWatch();if(off>30000&&!viewOnly)banner(`화면이 꺼져 있던 ${Math.round(off/60000)||1}분 동안은 기록이 멈췄어요. 그 사이 길은 곧은 선으로 이어져요.`)}});
-function banner(t,k){const b=$('#banner');b.textContent=t;b.className='banner on'+(k?' '+k:'');clearTimeout(banner.t);banner.t=setTimeout(()=>b.classList.remove('on'),k==='peak'?30000:15000)}
+function banner(t,k){const b=$('#banner');b.textContent=t;b.className='banner on'+(k?' '+k:'');$('#dm-msg').textContent=t;clearTimeout(banner.t);banner.t=setTimeout(()=>{b.classList.remove('on');$('#dm-msg').textContent=''},k==='peak'?30000:15000)}
 
 /* ---------- 숫자 ---------- */
-function update(){sunTick();if(fix&&fix.el!=null)$('#s-ele').textContent=`${Math.round(fix.el).toLocaleString('ko-KR')}m`;
+function update(){sunTick();dimTick();if(fix&&fix.el!=null)$('#s-ele').textContent=`${Math.round(fix.el).toLocaleString('ko-KR')}m`;
  if(!rec||viewOnly)return;const ms=Date.now()-rec.start;$('#s-km').textContent=(rec.m/1000).toFixed(2);$('#s-time').textContent=hm(ms);$('#s-gain').textContent=Math.round(rec.gain).toLocaleString('ko-KR')+'m';
  {const P=rec.pts,L=P[P.length-1],idle=L?(Date.now()-rec.start)/1000-L[0]:0;$('#s-rest').textContent=L&&idle>180&&fix&&fix.acc<=50?`쉬는 중 ${Math.floor(idle/60)}분`:''}$('#s-pts').textContent=rec.pts.length>1?'':'출발점 찾는 중'}
 
@@ -300,11 +315,35 @@ function sunTick(){const c=$('#c-sun');if(!fix){$('#s-sun').textContent='–';$(
  $('#s-sunt').textContent=`해 지는 시각 ${pad(d.getHours())}:${pad(d.getMinutes())}`;$('#s-sun').textContent=left>0?hmk(left):'해 졌어요';c.classList.toggle('hot',left<3600e3);
  if(rec&&!viewOnly){rec.sw=rec.sw||{};for(const m of [60,30])if(left>0&&left<=m*60e3&&!rec.sw[m]){rec.sw[m]=1;save(true);buzz();banner(`해 지기까지 ${m===60?'1시간':'30분'} 남았어요. 산에서는 해가 지면 금방 어두워져요. 슬슬 내려가세요.`);break}}}
 
+/* ---------- 화면 어둡게: 갤럭시 화면은 검은색을 보여 줄 때 전기를 거의 안 써요 ---------- */
+const HOLD='기록은 계속되고 있어요<br>화면을 <b>꾹</b> 누르고 있으면 돌아와요';
+function dimSet(on){if(on===dimOn)return;dimOn=on;const d=$('#dim');d.hidden=!on;d.classList.remove('hold');clearInterval(dimMv);clearTimeout(holdT);holdT=0;
+ if(on){$('#dm-h').innerHTML=viewOnly?HOLD.replace('기록은 계속되고 있어요','내 위치를 계속 찾고 있어요'):HOLD;dimTick();history.pushState({g:1,dim:1},'');dimMv=setInterval(()=>{const x=$('#dimin');x.style.top=(32+Math.random()*24)+'%';x.style.left=(42+Math.random()*16)+'%'},60000)}
+ else{if(history.state&&history.state.dim){skipPop=true;history.back()}frame()}}
+function dimTick(){if(!dimOn)return;const run=rec&&!viewOnly;$('#dm-km').textContent=run?`${(rec.m/1000).toFixed(2)}km`:'내 위치 보기';$('#dm-t').textContent=run?`걸은 시간 ${hm(Date.now()-rec.start)}`:'';
+ const sn=$('#s-sun').textContent;$('#dm-x').textContent=!fix?'GPS 찾는 중…':sn&&sn!=='–'?(sn==='해 졌어요'?sn:`해 지기까지 ${sn}`):'';$('#dm-b').textContent=batt?`배터리 ${Math.round(batt.level*100)}%`:''}
+{const d=$('#dim'),rel=()=>{if(!holdT)return;clearTimeout(holdT);holdT=0;d.classList.remove('hold');$('#dm-h').innerHTML=HOLD};
+ d.addEventListener('pointerdown',e=>{e.preventDefault();d.classList.add('hold');$('#dm-h').textContent='그대로 계속 누르고 계세요…';clearTimeout(holdT);holdT=setTimeout(()=>{holdT=0;dimSet(false)},900)});
+ ['pointerup','pointercancel','pointerleave'].forEach(t=>d.addEventListener(t,rel));d.addEventListener('contextmenu',e=>e.preventDefault())}
+$('#b-dim').onclick=()=>dimSet(true);
+addEventListener('popstate',()=>{if(skipPop){skipPop=false;return}if(!document.body.classList.contains('running'))return;
+ if(dimOn){dimOn=false;$('#dim').hidden=true;clearInterval(dimMv);frame();return}
+ toast(viewOnly?'닫으려면 아래 ‘닫기’를 눌러 주세요':'기록 중이에요. 끝내려면 아래 ‘기록 끝내기’를 눌러 주세요');history.pushState({g:1},'')});
+
+/* ---------- 배터리 ---------- */
+(async()=>{try{if(navigator.getBattery){batt=await navigator.getBattery();batt.addEventListener('levelchange',battChk);batt.addEventListener('chargingchange',battChk);battChk()}}catch(e){batt=null}})();
+function battChk(){awakeTxt();dimTick();if(!batt||batt.charging||!rec||viewOnly||!document.body.classList.contains('running'))return;const lv=Math.round(batt.level*100);rec.bw=rec.bw||{};
+ if(lv<=15&&!rec.bw[15]){rec.bw[15]=rec.bw[30]=1;save(true);buzz();banner(`배터리가 ${lv}% 남았어요. 위급할 때 전화할 수 있게 아껴 두세요. 다 내려왔으면 기록을 끝내도 돼요.`)}
+ else if(lv<=30&&!rec.bw[30]){rec.bw[30]=1;save(true);buzz();banner(`배터리가 ${lv}% 남았어요. ${dimOn?'지금처럼 화면을 어둡게 해 두면 배터리를 아낄 수 있어요.':'아래 ‘🌙 화면 어둡게’를 누르면 배터리를 아낄 수 있어요.'}`)}}
+
+/* ---------- 출발할 때 둘레 지도를 미리 받아 둠 (산속에서 인터넷이 끊겨도 보이게) ---------- */
+function prefetch(la,lo){if(prefetch.k)return;const y=Math.floor(la/MAPT),x=Math.floor(lo/MAPT);prefetch.k=y+'_'+x;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const k=(y+dy)+'_'+(x+dx);if(MAPK.has(k))mapTile(k).catch(()=>{})}}
+
 /* ---------- 화면 바꾸기 ---------- */
 function showRun(vo){viewOnly=vo;document.body.classList.add('running');document.body.classList.toggle('view',vo);$('#r-title').textContent=vo?'내 위치 보기':(rec&&rec.mt?`${rec.mt} 기록 중`:'산행 기록 중');$('#b-end').textContent=vo?'닫기':'기록 끝내기';$('#banner').classList.remove('on');
  follow=true;$('#me').classList.remove('on');requestAnimationFrame(()=>{if(mv)mapView();else if(rec&&rec.pts.length){const L=rec.pts[rec.pts.length-1];mapInit(L[1],L[2])}else blit()});
- startWatch();update();clearInterval(tick);tick=setInterval(update,1000)}
-function showIdle(){document.body.classList.remove('running','view');clearInterval(tick);stopWatch();renderIdle()}
+ startWatch();update();clearInterval(tick);tick=setInterval(update,1000);battChk();if(!(history.state&&history.state.g))history.pushState({g:1},'')}
+function showIdle(){dimSet(false);if(history.state&&history.state.g){skipPop=true;history.back()}document.body.classList.remove('running','view');clearInterval(tick);stopWatch();renderIdle()}
 function renderIdle(){const r=ls.get('gps-cur',null);$('#resume').hidden=!r;if(r)$('#resume-t').textContent=`${r.mt||'산행'} · ${dlab(r.start)} 출발 · ${(r.m/1000).toFixed(2)}km`;
  const L=ls.get('gps-list',[]);$('#list').innerHTML=L.length?L.map((x,i)=>`<div class="rec"><div><b>${esc(x.mt||'산행')}</b><small>${esc(dlab(x.start))} · ${(x.m/1000).toFixed(1)}km · ${hmk(x.end-x.start)}</small></div><div class="acts"><button class="chip" data-p="${i}">사진 저장</button><button class="chip x" data-g="${i}">여등모용 파일</button><button class="chip x" data-x="${i}" aria-label="지우기">지우기</button></div></div>`).join(''):'<p class="empty">아직 기록이 없어요.</p>'}
 
