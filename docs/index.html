@@ -508,7 +508,7 @@ async function routeImg(g,h){try{await Promise.all(['72px "Black Han Sans"','700
  return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',0.9))}
 return {parseGpx,routeImg}})();
 const picC={};
-function posterOf(r){if(picC[r.id])return picC[r.id];const g=Poster.parseGpx(gpx(r));if(!g)return Promise.reject(new Error('gpx'));const pk=(r.peaks||[]).filter(q=>q.ele>0).sort((a,b)=>b.ele-a.ele)[0];if(pk){g.top={la:pk.la,lo:pk.lo,e:pk.ele};g.max=pk.ele;if(g.min!=null&&g.min>pk.ele)g.min=pk.ele}
+function posterOf(r){if(picC[r.id])return picC[r.id];const g=Poster.parseGpx(gpx(r));if(!g)return Promise.reject(new Error('gpx'));let pk=(r.peaks||[]).filter(q=>q.ele>0).sort((a,b)=>b.ele-a.ele)[0];if(pk&&!(g.max==null||pk.ele>=g.max-25))pk=null;if(pk){g.top={la:pk.la,lo:pk.lo,e:pk.ele};g.max=pk.ele;if(g.min!=null&&g.min>pk.ele)g.min=pk.ele}
  g.start=r.start;g.end=r.end;
  const p=Poster.routeImg(g,{mountain:r.mt||pk&&pk.n||'산행',date:ymd(r.start),hours:(r.end-r.start)/36e5});picC[r.id]=p;p.catch(()=>{delete picC[r.id]});return p}
 const stamp=r=>{const d=new Date(r.start);return `${ymd(r.start)}_${pad(d.getHours())}${pad(d.getMinutes())}`};
