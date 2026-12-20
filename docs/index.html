@@ -91,6 +91,7 @@ body.running #run{display:flex}
 .banner.peak{background:#e3f3e8;color:#14462b;font-weight:700;font-size:17px}
 .goal{background:#eaf3ec;color:#14462b;font-size:16px;font-weight:800;padding:7px 14px;border-top:1px solid var(--line)}
 .view .goal{display:none}
+.goal.gp{background:#e8f0fb;color:#17457f}
 @media(max-width:380px){.goal{font-size:14px;padding:6px 10px;letter-spacing:-.2px}}
 /* 글씨를 크게 해 둔 휴대폰(화면 폭이 좁게 잡힘) */
 @media(max-width:340px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats .big b{font-size:38px}.top h1{font-size:16px}.awake{font-size:12px;gap:6px;padding:3px 8px 3px 10px}.awake span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#b-loc .ln{display:none}#b-loc .sh{display:inline}.bar .btn{font-size:16px;min-height:50px;padding:6px 8px}}
@@ -114,7 +115,7 @@ body.running #run{display:flex}
 .dmh b{color:#b5b5b5}
 .dimin span{display:block;font-size:19px;font-weight:700;margin-top:6px}
 .dimin span:empty{display:none}
-.dimin .dmg{font-size:16px;color:#7f9f88;margin-top:12px}
+.dimin .dmg{font-size:16px;color:#7f9f88;margin-top:12px;white-space:pre-line}
 #dm-msg{color:#c9a227;font-size:17px;font-weight:700;margin:16px 0 0}
 #dm-msg:empty{display:none}
 .dmh{font-size:15px;line-height:1.55;margin:26px 0 0}
@@ -196,6 +197,7 @@ details.more .btn{margin-top:4px}
     <div id="c-sun"><small id="s-sunl">해 지기까지</small><i id="s-sun">–</i><small class="sub" id="s-sunt"></small></div>
   </div>
   <div class="goal" id="goal" hidden></div>
+  <div class="goal gp" id="gprog" hidden></div>
   <div class="banner" id="banner"></div>
   <div class="mapw" id="mw"><canvas id="cv" aria-label="개념도와 내 위치"></canvas>
     <div class="mz"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button></div>
@@ -383,7 +385,7 @@ function driveStart(){if(!rec||viewOnly)return;const n=cutIdx(drv.t0);
  if(trackStats(rec.pts.slice(0,n)).m<500){rec.pre=1;save(true);banner('차로 이동 중인 것 같아요. 내려서 걷기 시작하면 그때부터 새로 기록할게요.','long');return}
  if(!rec.cut){rec.cut={n};save(true)}askDrive()}
 function driveEnd(){if(!rec||viewOnly)return;if(rec.pre){restartRec(Date.now());return}rec.jump=1;save(true)}
-function restartRec(t){Object.assign(rec,{start:t,pts:[],m:0,gain:0,eRef:null,gap:0,peaks:[]});for(const k of ['goal','cut','pre','jump','off'])delete rec[k];save(true);banner('여기서부터 새로 기록할게요. 즐거운 산행 되세요!','peak')}
+function restartRec(t){Object.assign(rec,{start:t,pts:[],m:0,gain:0,eRef:null,gap:0,peaks:[]});for(const k of ['goal','cut','pre','jump','off','gpA','gpT'])delete rec[k];save(true);banner('여기서부터 새로 기록할게요. 즐거운 산행 되세요!','peak')}
 function askDrive(){const now=Date.now();if(now-drv.ask<30*60e3||document.querySelector('dialog[open]'))return;drv.ask=now;buzz();dimSet(false);$('#d-drive').showModal()}
 /* 안드로이드에서 크롬 위치가 ‘대략’으로만 허용돼 있으면 오차가 1~3km라 길이 하나도 안 남아요 */
 const coarse={since:0,shown:0};
@@ -412,7 +414,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.body.classList.co
 function banner(t,k){const b=$('#banner');b.textContent=t;b.className='banner on'+(k?' '+k:'');$('#dm-msg').textContent=t;clearTimeout(banner.t);banner.t=setTimeout(()=>{b.classList.remove('on');$('#dm-msg').textContent=''},k==='peak'||k==='long'?30000:15000)}
 
 /* ---------- 숫자 ---------- */
-function update(){sunTick();goalTick();dimTick();if(fix&&fix.el!=null)$('#s-ele').textContent=`${Math.round(fix.el).toLocaleString('ko-KR')}m`;
+function gpTick(){const e=$('#gprog'),G=rec&&!viewOnly&&rec.guide;if(!G||rec.gpT==null){e.hidden=true;return}e.hidden=false;
+ e.textContent=rec.offW?`따라가는 길에서 약 ${kmTxt(rec.off||0)} 벗어났어요`:(rec.gpT-rec.gpA<60?'따라가는 길 끝에 거의 다 왔어요':`따라가는 길 ${kmTxt(rec.gpT-rec.gpA)} 남았어요 · ${kmTxt(rec.gpA)} 왔어요`)}
+function update(){sunTick();goalTick();gpTick();dimTick();if(fix&&fix.el!=null)$('#s-ele').textContent=`${Math.round(fix.el).toLocaleString('ko-KR')}m`;
  if(!rec||viewOnly)return;const ms=Date.now()-rec.start;$('#s-km').textContent=(rec.m/1000).toFixed(2);$('#s-time').textContent=hm(ms);$('#s-gain').textContent=Math.round(rec.gain).toLocaleString('ko-KR')+'m';
  {const P=rec.pts,L=P[P.length-1],idle=L?(Date.now()-rec.start)/1000-L[0]:0;$('#s-rest').textContent=drv.on?'차로 이동 중':L&&idle>180&&fix&&fix.acc<=50?`쉬는 중 ${Math.floor(idle/60)}분`:''}$('#s-pts').textContent=rec.pts.length?'':'출발점 찾는 중'}
 
@@ -430,7 +434,7 @@ function dimSet(on){if(on===dimOn)return;dimOn=on;const d=$('#dim');d.hidden=!on
  if(on){$('#dm-h').innerHTML=viewOnly?HOLD.replace('기록은 계속되고 있어요','내 위치를 계속 찾고 있어요'):HOLD;dimTick();history.pushState({g:1,dim:1},'');dimMv=setInterval(()=>{const x=$('#dimin');x.style.top=(32+Math.random()*24)+'%';x.style.left=(42+Math.random()*16)+'%'},60000)}
  else{if(history.state&&history.state.dim){skipPop=true;history.back()}frame()}}
 function dimTick(){if(!dimOn)return;const run=rec&&!viewOnly;$('#dm-km').textContent=run?`${(rec.m/1000).toFixed(2)}km`:'내 위치 보기';$('#dm-t').textContent=run?`걸은 시간 ${hm(Date.now()-rec.start)}`:'';
- const sn=$('#s-sun').textContent;$('#dm-x').textContent=!fix?'GPS 찾는 중…':sn&&sn!=='–'?(sn==='지났어요'?'해가 졌어요':`${dawn?'해 뜨기까지':'해 지기까지'} ${sn}`):'';$('#dm-b').textContent=batt?`배터리 ${Math.round(batt.level*100)}%`:'';const gl=$('#goal');$('#dm-g').textContent=gl.hidden?'':gl.textContent}
+ const sn=$('#s-sun').textContent;$('#dm-x').textContent=!fix?'GPS 찾는 중…':sn&&sn!=='–'?(sn==='지났어요'?'해가 졌어요':`${dawn?'해 뜨기까지':'해 지기까지'} ${sn}`):'';$('#dm-b').textContent=batt?`배터리 ${Math.round(batt.level*100)}%`:'';const gl=$('#goal'),gq=$('#gprog');$('#dm-g').textContent=[gl.hidden?'':gl.textContent,gq.hidden?'':gq.textContent].filter(Boolean).join('\n')}
 {const d=$('#dim'),rel=()=>{if(!holdT)return;clearTimeout(holdT);holdT=0;d.classList.remove('hold');$('#dm-h').innerHTML=HOLD};
  d.addEventListener('pointerdown',e=>{e.preventDefault();d.classList.add('hold');$('#dm-h').textContent='그대로 계속 누르고 계세요…';clearTimeout(holdT);holdT=setTimeout(()=>{holdT=0;dimSet(false)},900)});
  ['pointerup','pointercancel','pointerleave'].forEach(t=>d.addEventListener(t,rel));d.addEventListener('contextmenu',e=>e.preventDefault())}
@@ -465,7 +469,13 @@ $('#guide-file').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.
 function offDist(la,lo,segs){const kx=Math.cos(la*Math.PI/180)*111320,ky=110574;let best=1e12;
  for(const o of segs)for(let i=1;i<o.length;i++){const ax=(o[i-1][1]-lo)*kx,ay=(o[i-1][0]-la)*ky,bx=(o[i][1]-lo)*kx,by=(o[i][0]-la)*ky,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));const px=ax+t*dx,py=ay+t*dy,d=px*px+py*py;if(d<best)best=d}
  return Math.sqrt(best)}
+/* 따라가는 길에서 지금 어디쯤인지 (왕복 길이면 앞으로 가는 쪽을 고름) */
+function guideAlong(la,lo,G){const kx=Math.cos(la*Math.PI/180)*111320,ky=110574,C=[];let acc=0,best=1e12;
+ for(const o of G.segs)for(let i=1;i<o.length;i++){const ax=(o[i-1][1]-lo)*kx,ay=(o[i-1][0]-la)*ky,bx=(o[i][1]-lo)*kx,by=(o[i][0]-la)*ky,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy,L=Math.sqrt(L2);let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));const px=ax+t*dx,py=ay+t*dy,d=Math.sqrt(px*px+py*py);C.push([d,acc+t*L]);if(d<best)best=d;acc+=L}
+ const last=rec.gpA;let pick=null,ps=1e12;for(const [d,a] of C){if(d>best+20)continue;const sc=last==null?a:(a<last?(last-a)*3:a-last);if(sc<ps){ps=sc;pick=a}}
+ return {along:pick==null?0:pick,total:acc}}
 function offCheck(f){if(drv.on)return;const G=rec&&rec.guide;if(!G||viewOnly||f.acc>50)return;const d=offDist(f.la,f.lo,G.segs),lim=Math.max(60,f.acc*1.5);rec.off=Math.round(d);
+ if(d<=lim){const g=guideAlong(f.la,f.lo,G);rec.gpA=g.along;rec.gpT=g.total}
  if(d>lim){rec.offN=(rec.offN||0)+1;if(rec.offN>=3&&!rec.offW){rec.offW=1;save(true);buzz();banner(`길을 벗어난 것 같아요. 따라가는 길(파란 선)에서 약 ${kmTxt(d)} 떨어져 있어요. 지도를 보고 파란 선 쪽으로 가세요.`)}}
  else if(d<35){rec.offN=0;if(rec.offW){rec.offW=0;save(true);banner('다시 따라가는 길로 돌아왔어요.','peak')}}}
 
