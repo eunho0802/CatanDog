@@ -38,12 +38,14 @@ input[type=text]{min-height:52px;padding:8px 14px;border:1.5px solid var(--line)
 .tips li{margin:6px 0}
 .tips b{color:var(--ink)}
 h2{font-size:22px;font-weight:900;margin:26px 0 8px}
-.rec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.rec{padding:14px 0;border-top:1px solid var(--line)}
 .rec b{font-size:18px}
 .rec small{display:block;color:var(--mute);font-size:15px}
-.rec .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.rec .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip.main{background:var(--pine);color:#fff}
 .chip{min-height:44px;padding:0 14px;border-radius:99px;border:1.5px solid var(--pine);background:#fff;color:var(--pine);font-weight:700;font-size:15px}
 .chip.x{border-color:var(--line);color:var(--mute)}
+.sosl{display:block;width:100%;margin-top:8px;color:var(--bad);font-size:17px;font-weight:800}
 .empty{color:var(--mute);font-size:16px;padding:8px 0}
 .foot{color:var(--mute);font-size:13px;margin:28px 0 40px}
 /* 기록 중 화면 */
@@ -128,6 +130,7 @@ details.more .btn{margin-top:4px}
       <label class="f">어느 산에 가세요? (안 적어도 돼요)<input type="text" id="mt" placeholder="예: 해운대 장산" autocomplete="off"></label>
       <button class="btn go" id="b-start">기록 시작</button>
       <button class="btn sec" id="b-view" style="margin-top:10px">기록 없이 지도에서 내 위치만 보기</button>
+      <button class="lnk sosl" id="b-where">📍 119에 알릴 내 위치 번호 보기</button>
     </div>
     <div class="card" id="resume" hidden>
       <h3 style="font-size:20px">기록하던 산행이 있어요</h3>
@@ -137,8 +140,8 @@ details.more .btn{margin-top:4px}
     </div>
     <ol class="tips">
       <li>처음 누르면 <b>위치 사용 허용</b>을 물어봐요. <b>허용</b>을 눌러 주세요.</li>
-      <li>기록하는 동안 <b>화면을 끄지 마세요.</b> 화면이 꺼지거나 다른 앱으로 넘어가면 그동안은 기록이 멈춰요. (배터리를 꽤 써요. 보조배터리를 챙기면 좋아요)</li>
-      <li>출발 전, 신호가 좋을 때 한 번 열어 두면 그 근처 지도가 휴대폰에 저장돼서 산에서 신호가 약해도 보여요.</li>
+      <li>기록하는 동안 <b>전원 버튼을 누르지 마세요.</b> 화면이 꺼지거나 다른 앱으로 넘어가면 그동안은 기록이 멈춰요. 배터리가 걱정되면 기록 화면의 <b>🌙 화면 어둡게</b>를 누르세요. 화면이 까맣게 돼도 기록은 계속돼요.</li>
+      <li>기록을 시작하면 그 근처 지도를 휴대폰에 미리 받아 둬요. 산에서 인터넷이 끊겨도 지도가 보여요.</li>
       <li>끝나면 지나온 길이 <b>사진</b>으로 만들어져요. <b>갤러리에 사진 저장</b>을 누르면 갤러리 Download 앨범에 들어가요.</li>
     </ol>
     <h2>지난 기록</h2>
@@ -349,13 +352,13 @@ function showRun(vo){viewOnly=vo;document.body.classList.add('running');document
  startWatch();update();clearInterval(tick);tick=setInterval(update,1000);battChk();if(!(history.state&&history.state.g))history.pushState({g:1},'')}
 function showIdle(){dimSet(false);if(history.state&&history.state.g){skipPop=true;history.back()}document.body.classList.remove('running','view');clearInterval(tick);stopWatch();renderIdle()}
 function renderIdle(){const r=ls.get('gps-cur',null);$('#resume').hidden=!r;if(r)$('#resume-t').textContent=`${r.mt||'산행'} · ${dlab(r.start)} 출발 · ${(r.m/1000).toFixed(2)}km`;
- const L=ls.get('gps-list',[]);$('#list').innerHTML=L.length?L.map((x,i)=>`<div class="rec"><div><b>${esc(x.mt||'산행')}</b><small>${esc(dlab(x.start))} · ${(x.m/1000).toFixed(1)}km · ${hmk(x.end-x.start)}</small></div><div class="acts"><button class="chip" data-p="${i}">사진 저장</button><button class="chip x" data-g="${i}">여등모용 파일</button><button class="chip x" data-x="${i}" aria-label="지우기">지우기</button></div></div>`).join(''):'<p class="empty">아직 기록이 없어요.</p>'}
+ const L=ls.get('gps-list',[]);$('#list').innerHTML=L.length?L.map((x,i)=>`<div class="rec"><div><b>${esc(x.mt||'산행')}</b><small>${esc(dlab(x.start))} · ${(x.m/1000).toFixed(1)}km · ${hmk(x.end-x.start)}</small></div><div class="acts"><button class="chip main" data-o="${i}">지나온 길 사진 보기</button><button class="chip x" data-x="${i}" aria-label="${esc(x.mt||'산행')} 기록 지우기">지우기</button></div></div>`).join(''):'<p class="empty">아직 기록이 없어요.</p>'}
 
 function startRec(){const mt=$('#mt').value.trim();ls.set('gps-mt',mt);rec={id:'g'+Date.now().toString(36),mt,start:Date.now(),pts:[],m:0,gain:0,eRef:null,gap:0};save(true);showRun(false)}
 function endRec(){if(!rec)return;stopWatch();rec.end=Date.now();const L=ls.get('gps-list',[]);const r={id:rec.id,mt:rec.mt,start:rec.start,end:rec.end,m:rec.m,gain:rec.gain,pts:rec.pts,peaks:rec.peaks||[]};L.unshift(r);
  let ok=ls.set('gps-list',L);while(!ok&&L.length>1){L.pop();ok=ls.set('gps-list',L)}if(!ok)toast('휴대폰 저장 공간이 부족해서 기록을 저장하지 못했어요. 바로 GPX 파일로 저장해 주세요');
  ls.del('gps-cur');const done=rec;rec=null;showIdle();openDone(done)}
-function openDone(r){done=r;$('#dd-t').textContent=`${r.mt||'산행'} 수고하셨어요!`;{const rs=restMs(r),pk=(r.peaks||[]).slice().sort((a,b)=>b.ele-a.ele);$('#dd-sum').textContent=`${(r.m/1000).toFixed(1)}km · ${hmk(r.end-r.start)}${rs>=300e3?` (쉰 시간 ${hmk(rs)})`:''} · 오른 높이 ${Math.round(r.gain).toLocaleString('ko-KR')}m`+(pk.length?`\n지나간 봉우리: ${pk.slice(0,3).map(q=>q.n).join(', ')}${pk.length>3?` 외 ${pk.length-3}곳`:''}`:'')}
+function openDone(r,past){done=r;$('#dd-t').textContent=past?`${r.mt||'산행'} · ${dlab(r.start)}`:`${r.mt||'산행'} 수고하셨어요!`;{const rs=restMs(r),pk=(r.peaks||[]).slice().sort((a,b)=>b.ele-a.ele);$('#dd-sum').textContent=`${(r.m/1000).toFixed(1)}km · ${hmk(r.end-r.start)}${rs>=300e3&&rs<r.end-r.start?` (쉰 시간 ${hmk(rs)})`:''} · 오른 높이 ${Math.round(r.gain).toLocaleString('ko-KR')}m`+(pk.length?`\n지나간 봉우리: ${pk.slice(0,3).map(q=>q.n).join(', ')}${pk.length>3?` 외 ${pk.length-3}곳`:''}`:'')}
  const pv=$('#dd-pv'),bp=$('#b-pic'),bs=$('#b-share');bp.disabled=true;bs.hidden=true;$('#b-gpx').disabled=r.pts.length<2;$('#d-done').showModal();
  if(r.pts.length<2){pv.innerHTML='<span>기록된 길이 너무 짧아요</span>';bp.textContent='기록된 길이 너무 짧아요';return}
  pv.innerHTML='<span>경로 사진을 만드는 중…</span>';bp.textContent='갤러리에 사진 저장';
@@ -505,6 +508,7 @@ $('#me').onclick=()=>{follow=true;$('#me').classList.remove('on');if(fix&&mv){mv
 $('#mt').value=ls.get('gps-mt','');
 $('#b-start').onclick=startRec;
 $('#b-view').onclick=()=>showRun(true);
+$('#b-where').onclick=()=>{showRun(true);locFill();$('#d-loc').showModal()};
 $('#b-resume').onclick=()=>{rec=ls.get('gps-cur',null);if(rec)showRun(false)};
 $('#b-resume-end').onclick=()=>{rec=ls.get('gps-cur',null);if(rec){rec.end=Date.now();endRec()}};
 $('#b-end').onclick=()=>{if(viewOnly){showIdle();return}$('#d-end').showModal()};
@@ -529,7 +533,7 @@ function locFill(){const k=fix&&kpn(fix.la,fix.lo);
 $('#b-loc').onclick=()=>{locFill();$('#d-loc').showModal()};
 $('#b-loc-close').onclick=()=>$('#d-loc').close();
 $('#b-loc-copy').onclick=async()=>{if(!fix){toast('아직 GPS를 못 잡았어요');return}const t=locMsg();try{await navigator.clipboard.writeText(t);toast('복사했어요. 문자나 카톡에 붙여넣으세요')}catch(e){prompt('아래 글을 길게 눌러 복사하세요',t)}};
-$('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=ls.get('gps-list',[]);if(b.dataset.p!=null)savePic(L[+b.dataset.p]);else if(b.dataset.g!=null)saveGpx(L[+b.dataset.g]);else if(b.dataset.x!=null){const i=+b.dataset.x;if(confirm(`${L[i].mt||'산행'} (${dlab(L[i].start)}) 기록을 지울까요?`)){L.splice(i,1);ls.set('gps-list',L);renderIdle()}}});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=ls.get('gps-list',[]);if(b.dataset.o!=null)openDone(L[+b.dataset.o],true);else if(b.dataset.p!=null)savePic(L[+b.dataset.p]);else if(b.dataset.g!=null)saveGpx(L[+b.dataset.g]);else if(b.dataset.x!=null){const i=+b.dataset.x;if(confirm(`${L[i].mt||'산행'} (${dlab(L[i].start)}) 기록을 지울까요?`)){L.splice(i,1);ls.set('gps-list',L);renderIdle()}}});
 renderIdle();
 if(location.hash==='#where'){history.replaceState(null,'',location.pathname+location.search);showRun(true);locFill();$('#d-loc').showModal()}
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
