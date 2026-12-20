@@ -28,6 +28,8 @@ h1,h2,h3{margin:0;line-height:1.2}
 #idle header p{margin:6px 0 0;color:#d7e8dc;font-size:16px}
 .card{background:var(--surf);border-radius:18px;padding:18px;margin:16px 0}
 .inapp{background:#fff4d6;border:2px solid #e0b44a}
+.inst b{font-size:19px;font-weight:900}
+.inst p{margin:4px 0 10px;color:var(--mute)}
 .inapp h3{font-size:21px;font-weight:900}
 .inapp p{margin:6px 0 0}
 .inapp-s{font-size:14px;color:var(--mute)}
@@ -157,6 +159,7 @@ details.more .btn{margin-top:4px}
       <button class="btn go" id="b-resume">이어서 기록하기</button>
       <button class="lnk" id="b-resume-end">여기서 끝내고 저장하기</button>
     </div>
+    <div class="card inst" id="inst" hidden><b>홈 화면에 앱으로 놓기</b><p>한 번 놓아 두면 다음부터 아이콘만 누르면 바로 열려요. 인터넷이 약해도 열려요.</p><button class="btn sec" id="b-inst">📲 앱으로 설치하기</button></div>
     <ol class="tips">
       <li>처음 누르면 <b>위치 사용 허용</b>을 물어봐요. <b>허용</b>을 눌러 주세요.</li>
       <li>기록하는 동안 <b>전원 버튼을 누르지 마세요.</b> 화면이 꺼지거나 다른 앱으로 넘어가면 그동안은 기록이 멈춰요. 배터리가 걱정되면 기록 화면의 <b>🌙 화면 어둡게</b>를 누르세요. 화면이 까맣게 돼도 기록은 계속돼요.</li>
@@ -601,6 +604,11 @@ $('#b-loc-close').onclick=()=>$('#d-loc').close();
 $('#b-loc-copy').onclick=async()=>{if(!fix){toast('아직 GPS를 못 잡았어요');return}const t=locMsg();try{await navigator.clipboard.writeText(t);toast('복사했어요. 문자나 카톡에 붙여넣으세요')}catch(e){prompt('아래 글을 길게 눌러 복사하세요',t)}};
 $('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=ls.get('gps-list',[]);if(b.dataset.o!=null)openDone(L[+b.dataset.o],true);else if(b.dataset.p!=null)savePic(L[+b.dataset.p]);else if(b.dataset.g!=null)saveGpx(L[+b.dataset.g]);else if(b.dataset.x!=null){const i=+b.dataset.x;if(confirm(`${L[i].mt||'산행'} (${dlab(L[i].start)}) 기록을 지울까요?`)){L.splice(i,1);ls.set('gps-list',L);renderIdle()}}});
 renderIdle();guideShow();
+/* 홈 화면에 설치: 크롬이 설치할 수 있다고 알려 주면 버튼을 보여 줌 */
+{let bip=null;const alone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;if(!alone())$('#inst').hidden=false});
+ addEventListener('appinstalled',()=>{$('#inst').hidden=true;toast('홈 화면에 놓았어요. 다음부터 아이콘을 눌러 여세요')});
+ $('#b-inst').onclick=async()=>{if(!bip)return;try{bip.prompt();const r=await bip.userChoice;if(r&&r.outcome==='accepted')$('#inst').hidden=true}catch(e){}bip=null}}
 /* 카카오톡·네이버 같은 앱 안의 브라우저면 크롬으로 열라고 안내 */
 {const ua=navigator.userAgent,kakao=/KAKAOTALK/i.test(ua),other=/NAVER\(inapp|; wv\)|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(ua);
  if(kakao||other){const u=location.href.replace(/#.*$/,''),el=$('#inapp');el.hidden=false;
