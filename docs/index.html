@@ -7,11 +7,15 @@
 <meta name="description" content="산에서 걸은 길을 휴대폰 GPS로 기록하고, 개념도 위에 내 위치와 지나온 길을 보여 주는 페이지. 끝나면 GPX 파일로 저장해 여등모 산행 앱에 넣을 수 있어요.">
 <meta name="theme-color" content="#1d4a37">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700&display=swap" rel="stylesheet">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{color-scheme:light;--bg:#fff;--ink:#14241c;--mute:#4f5e56;--surf:#f1f5ef;--line:#cfd9cf;--pine:#1d4a37;--acc:#cf4410;--ok:#1f7a45;--warn:#a86a00;--bad:#b3261e;--me:#1a73e8}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,'Noto Sans KR','Malgun Gothic',sans-serif;word-break:keep-all;overflow-wrap:break-word}
 button,input{font:inherit;color:inherit}
@@ -84,6 +88,14 @@ dialog .btn{margin-top:10px}
 .coord{font-size:22px;font-weight:800;background:var(--surf);border-radius:12px;padding:12px;margin:10px 0;line-height:1.4}
 .coord small{display:block;font-size:14px;color:var(--mute);font-weight:600}
 .how{background:var(--surf);border-radius:12px;padding:10px 14px 10px 30px;margin:10px 0;color:var(--ink);font-size:15px}
+dialog{max-height:calc(100dvh - 24px);overflow:auto}
+.ddsum{font-size:17px;font-weight:700;color:var(--ink)!important;margin:0 0 8px!important}
+.pv{aspect-ratio:1;width:100%;max-height:46vh;border-radius:14px;background:#173d2e;display:grid;place-items:center;overflow:hidden;margin:6px 0 4px}
+.pv span{color:#a9d9bd;font-weight:700}
+.pv img{width:100%;height:100%;object-fit:contain;display:block}
+details.more{margin-top:12px;border-top:1px solid var(--line);padding-top:6px}
+details.more summary{cursor:pointer;color:var(--pine);font-weight:700;min-height:44px;display:flex;align-items:center}
+details.more .btn{margin-top:4px}
 .how li{margin:4px 0}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-size:16px;max-width:calc(100vw - 32px);z-index:50;display:none;text-align:center}
 #toast.on{display:block}
@@ -109,7 +121,7 @@ dialog .btn{margin-top:10px}
       <li>처음 누르면 <b>위치 사용 허용</b>을 물어봐요. <b>허용</b>을 눌러 주세요.</li>
       <li>기록하는 동안 <b>화면을 끄지 마세요.</b> 화면이 꺼지거나 다른 앱으로 넘어가면 그동안은 기록이 멈춰요. (배터리를 꽤 써요. 보조배터리를 챙기면 좋아요)</li>
       <li>출발 전, 신호가 좋을 때 한 번 열어 두면 그 근처 지도가 휴대폰에 저장돼서 산에서 신호가 약해도 보여요.</li>
-      <li>끝나면 <b>GPX 파일 저장</b>을 누르고, 여등모 산행 앱에서 <b>지나온 길 넣기</b>로 그 파일을 고르면 돼요.</li>
+      <li>끝나면 지나온 길이 <b>사진</b>으로 만들어져요. <b>갤러리에 사진 저장</b>을 누르면 갤러리 Download 앨범에 들어가요.</li>
     </ol>
     <h2>지난 기록</h2>
     <div id="list"></div>
@@ -144,14 +156,19 @@ dialog .btn{margin-top:10px}
 
 <dialog id="d-done">
   <h3 id="dd-t">수고하셨어요!</h3>
-  <div class="sum" id="dd-sum"></div>
-  <button class="btn go" id="b-gpx">GPX 파일 저장</button>
-  <ol class="how">
-    <li>위 버튼을 누르면 휴대폰 <b>내 파일 → 다운로드</b>에 저장돼요.</li>
-    <li>여등모 산행 앱 → <b>기록</b> → 그 산행 카드의 <b>+ 지나온 길 넣기</b>를 눌러요.</li>
-    <li>방금 저장한 파일을 고르면 끝!</li>
-  </ol>
-  <button class="btn sec" id="b-done">닫기</button>
+  <p id="dd-sum" class="ddsum"></p>
+  <div class="pv" id="dd-pv"><span>경로 사진을 만드는 중…</span></div>
+  <button class="btn go" id="b-pic" disabled>갤러리에 사진 저장</button>
+  <button class="btn sec" id="b-share" hidden>카톡 등으로 보내기</button>
+  <details class="more"><summary>여등모 산행 앱에 지나온 길 넣으려면</summary>
+    <ol class="how">
+      <li>아래 버튼으로 <b>여등모용 파일</b>을 저장해요. (휴대폰 <b>내 파일 → 다운로드</b>에 들어가요)</li>
+      <li>여등모 산행 앱 → <b>기록</b> → 그 산행 카드의 <b>+ 지나온 길 넣기</b>를 눌러요.</li>
+      <li>방금 저장한 파일(yeodeungmo-gps_…)을 고르면 끝!</li>
+    </ol>
+    <button class="btn sec" id="b-gpx">여등모용 파일(GPX) 저장</button>
+  </details>
+  <button class="btn dark" id="b-done">닫기</button>
 </dialog>
 
 <dialog id="d-loc">
@@ -173,6 +190,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let tt=0;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3800)};
 const pad=n=>String(n).padStart(2,'0'),ymd=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 const hm=ms=>{const m=Math.max(0,Math.floor(ms/60000));return `${Math.floor(m/60)}:${pad(m%60)}`};
+const hmk=ms=>{const m=Math.max(0,Math.round(ms/60000));return m>=60?`${Math.floor(m/60)}시간${m%60?' '+(m%60)+'분':''}`:`${m}분`};
 const dlab=t=>{const d=new Date(t);return `${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`};
 const hav=(a1,o1,a2,o2)=>{const r=Math.PI/180,da=(a2-a1)*r,dl=(o2-o1)*r,s=Math.sin(da/2)**2+Math.cos(a1*r)*Math.cos(a2*r)*Math.sin(dl/2)**2;return 2*6371008.8*Math.asin(Math.min(1,Math.sqrt(s)))};
 const r6=v=>Math.round(v*1e6)/1e6;
@@ -265,19 +283,100 @@ function showRun(vo){viewOnly=vo;document.body.classList.add('running');document
  startWatch();update();clearInterval(tick);tick=setInterval(update,1000)}
 function showIdle(){document.body.classList.remove('running','view');clearInterval(tick);stopWatch();renderIdle()}
 function renderIdle(){const r=ls.get('gps-cur',null);$('#resume').hidden=!r;if(r)$('#resume-t').textContent=`${r.mt||'산행'} · ${dlab(r.start)} 출발 · ${(r.m/1000).toFixed(2)}km`;
- const L=ls.get('gps-list',[]);$('#list').innerHTML=L.length?L.map((x,i)=>`<div class="rec"><div><b>${esc(x.mt||'산행')}</b><small>${esc(dlab(x.start))} · ${(x.m/1000).toFixed(2)}km · ${hm(x.end-x.start)}</small></div><div class="acts"><button class="chip" data-g="${i}">GPX 저장</button><button class="chip x" data-x="${i}" aria-label="지우기">지우기</button></div></div>`).join(''):'<p class="empty">아직 기록이 없어요.</p>'}
+ const L=ls.get('gps-list',[]);$('#list').innerHTML=L.length?L.map((x,i)=>`<div class="rec"><div><b>${esc(x.mt||'산행')}</b><small>${esc(dlab(x.start))} · ${(x.m/1000).toFixed(1)}km · ${hmk(x.end-x.start)}</small></div><div class="acts"><button class="chip" data-p="${i}">사진 저장</button><button class="chip x" data-g="${i}">여등모용 파일</button><button class="chip x" data-x="${i}" aria-label="지우기">지우기</button></div></div>`).join(''):'<p class="empty">아직 기록이 없어요.</p>'}
 
 function startRec(){const mt=$('#mt').value.trim();ls.set('gps-mt',mt);rec={id:'g'+Date.now().toString(36),mt,start:Date.now(),pts:[],m:0,gain:0,eRef:null,gap:0};save(true);showRun(false)}
 function endRec(){if(!rec)return;stopWatch();rec.end=Date.now();const L=ls.get('gps-list',[]);const r={id:rec.id,mt:rec.mt,start:rec.start,end:rec.end,m:rec.m,gain:rec.gain,pts:rec.pts};L.unshift(r);
  let ok=ls.set('gps-list',L);while(!ok&&L.length>1){L.pop();ok=ls.set('gps-list',L)}if(!ok)toast('휴대폰 저장 공간이 부족해서 기록을 저장하지 못했어요. 바로 GPX 파일로 저장해 주세요');
  ls.del('gps-cur');const done=rec;rec=null;showIdle();openDone(done)}
-function openDone(r){done=r;$('#dd-t').textContent=`${r.mt||'산행'} 수고하셨어요!`;$('#dd-sum').innerHTML=`<div><small>걸은 거리</small><b>${(r.m/1000).toFixed(2)}km</b></div><div><small>걸은 시간</small><b>${hm(r.end-r.start)}</b></div><div><small>오른 높이</small><b>${Math.round(r.gain).toLocaleString('ko-KR')}m</b></div><div><small>기록한 점</small><b>${r.pts.length}개</b></div>`;$('#b-gpx').disabled=r.pts.length<2;$('#b-gpx').textContent=r.pts.length<2?'기록된 길이 너무 짧아요':'GPX 파일 저장';$('#d-done').showModal()}
+function openDone(r){done=r;$('#dd-t').textContent=`${r.mt||'산행'} 수고하셨어요!`;$('#dd-sum').textContent=`${(r.m/1000).toFixed(1)}km · ${hmk(r.end-r.start)} · 오른 높이 ${Math.round(r.gain).toLocaleString('ko-KR')}m`;
+ const pv=$('#dd-pv'),bp=$('#b-pic'),bs=$('#b-share');bp.disabled=true;bs.hidden=true;$('#b-gpx').disabled=r.pts.length<2;$('#d-done').showModal();
+ if(r.pts.length<2){pv.innerHTML='<span>기록된 길이 너무 짧아요</span>';bp.textContent='기록된 길이 너무 짧아요';return}
+ pv.innerHTML='<span>경로 사진을 만드는 중…</span>';bp.textContent='갤러리에 사진 저장';
+ posterOf(r).then(bl=>{if(done!==r)return;const u=URL.createObjectURL(bl);pv.innerHTML=`<img src="${u}" alt="${esc(r.mt||'산행')} 지나온 길 사진">`;bp.disabled=false;bs.hidden=!canShareImg(bl)}).catch(()=>{if(done===r){pv.innerHTML='<span>경로 사진을 만들지 못했어요</span>';bp.textContent='다시 만들어 보기';bp.disabled=false}})}
 let done=null;
+
+/* ---------- 경로 사진 (여등모 산행 앱의 "지나온 길" 그림과 같은 모양) ---------- */
+const Poster=(()=>{const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)},dl=s=>{const d=pd(s);return `${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`},hm=h=>{const m=Math.round((Number(h)||0)*60);return m>=60?`${Math.floor(m/60)}시간${m%60?' '+(m%60)+'분':''}`:`${m}분`};
+function parseGpx(txt){const doc=new DOMParser().parseFromString(txt,'application/xml');if(doc.getElementsByTagName('parsererror').length)return null;
+ const take=ns=>{const out=[];for(const p of ns){const la=parseFloat(p.getAttribute('lat')),lo=parseFloat(p.getAttribute('lon'));if(!isFinite(la)||!isFinite(lo)||Math.abs(la)>90||Math.abs(lo)>180)continue;const e=p.getElementsByTagName('ele')[0],t=p.getElementsByTagName('time')[0];out.push({la,lo,e:e?parseFloat(e.textContent):NaN,t:t?Date.parse(t.textContent):NaN})}return out};
+ const segs=[];for(const sg of doc.getElementsByTagName('trkseg')){const q=take(sg.getElementsByTagName('trkpt'));if(q.length>1)segs.push(q)}
+ if(!segs.length)for(const tag of ['trkpt','rtept']){const q=take(doc.getElementsByTagName(tag));if(q.length>1){segs.push(q);break}}
+ if(!segs.length)return null;
+ const rad=Math.PI/180;let dist=0,gain=0,mx=-Infinity,mn=Infinity,top=null,ref=null,t0=Infinity,t1=-Infinity;const prof=[];
+ for(const q of segs)q.forEach((p,i)=>{if(i){const o=q[i-1],a=Math.sin((p.la-o.la)*rad/2)**2+Math.cos(o.la*rad)*Math.cos(p.la*rad)*Math.sin((p.lo-o.lo)*rad/2)**2;dist+=12742e3*Math.asin(Math.min(1,Math.sqrt(a)))}
+  if(isFinite(p.t)){if(p.t<t0)t0=p.t;if(p.t>t1)t1=p.t}
+  if(isFinite(p.e)){if(p.e>mx){mx=p.e;top=p}if(p.e<mn)mn=p.e;if(ref===null)ref=p.e;else if(p.e-ref>=4){gain+=p.e-ref;ref=p.e}else if(ref-p.e>=4)ref=p.e;prof.push([dist,p.e])}});
+ return {segs,km:dist/1000,gain:Math.round(gain),max:top?Math.round(mx):null,min:top?Math.round(mn):null,top,prof,start:isFinite(t0)?t0:null,end:isFinite(t1)?t1:null}}
+async function routeImg(g,h){try{await Promise.all(['72px "Black Han Sans"','700 26px "Noto Sans KR"','500 24px "Noto Sans KR"'].map(f=>document.fonts.load(f)))}catch(e){}
+ const W=1200,H=1200,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+ const BG='#173d2e',DEEP='#0d241a',MINT='#a9d9bd',ACC='#ff7a45',HF='"Black Han Sans","Noto Sans KR",sans-serif',BF='"Noto Sans KR",sans-serif';
+ const rr=(X0,Y0,w,hh,r)=>{x.beginPath();if(x.roundRect)x.roundRect(X0,Y0,w,hh,r);else x.rect(X0,Y0,w,hh)};
+ const fitF=(t,max,size,face)=>{let z=size;do{x.font=`${z}px ${face}`;z-=2}while(x.measureText(t).width>max&&z>18)};
+ const pill=(px,py,t,bg,fg,up)=>{x.font='700 26px '+BF;const tw=x.measureText(t).width+30;const bx=Math.min(Math.max(px-tw/2,40),W-tw-40);let by=up?py-68:py+26;if(by<236)by=py+26;if(by+42>820)by=py-68;rr(bx,by,tw,42,21);x.fillStyle=bg;x.fill();x.fillStyle=fg;x.textBaseline='middle';x.fillText(t,bx+15,by+22);x.textBaseline='alphabetic'};
+ /* 바탕: 숲색 */
+ const gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#1d4a37');gr.addColorStop(1,BG);x.fillStyle=gr;x.fillRect(0,0,W,H);
+ /* 경로 */
+ const M={x:60,y:250,w:1080,h:560},pts=g.segs.flat();let a0=90,a1=-90,o0=180,o1=-180;for(const p of pts){if(p.la<a0)a0=p.la;if(p.la>a1)a1=p.la;if(p.lo<o0)o0=p.lo;if(p.lo>o1)o1=p.lo}
+ const kx=Math.cos((a0+a1)/2*Math.PI/180),sx=Math.max((o1-o0)*kx,2e-5),sy=Math.max(a1-a0,2e-5),pad=70,sc=Math.min((M.w-2*pad)/sx,(M.h-2*pad)/sy);
+ const ox=M.x+(M.w-sx*sc)/2,oy=M.y+(M.h-sy*sc)/2,X=p=>ox+(p.lo-o0)*kx*sc,Y=p=>oy+(a1-p.la)*sc;
+ /* 개념도 바탕(오픈스트리트맵). 못 불러오면 장식 무늬 */
+ const MH=850,PP=(la,lo)=>[ox+(lo-o0)*kx*sc,oy+(a1-la)*sc];let tiles=null;try{tiles=await mapLoad(a1-(MH-oy)/sc,o0-ox/(kx*sc),a1+oy/sc,o0+(W-ox)/(kx*sc))}catch(e){}
+ x.save();x.beginPath();x.rect(0,0,W,MH);x.clip();
+ if(tiles){const av=[[0,0,W,236],[0,MH-70,260,MH]],ap=p=>{const q=[X(p),Y(p)];av.push([q[0]-120,q[1]-84,q[0]+120,q[1]+72])};ap(pts[0]);ap(pts[pts.length-1]);if(g.top)ap(g.top);
+  mapDraw(x,tiles,PP,{th:'dark',W,H:MH,z:sc/110.57,u:2,fs:21,max:40,avoid:av});
+  const t1=x.createLinearGradient(0,0,0,300);t1.addColorStop(0,'rgba(18,48,36,.96)');t1.addColorStop(.55,'rgba(18,48,36,.7)');t1.addColorStop(1,'rgba(18,48,36,0)');x.fillStyle=t1;x.fillRect(0,0,W,300);
+  const t2=x.createLinearGradient(0,MH-110,0,MH);t2.addColorStop(0,'rgba(23,61,46,0)');t2.addColorStop(1,'rgba(23,61,46,1)');x.fillStyle=t2;x.fillRect(0,MH-110,W,110);
+  x.fillStyle='rgba(255,255,255,.55)';x.font='500 19px '+BF;x.textAlign='right';x.fillText('지도 © OpenStreetMap 기여자',W-40,MH-14);x.textAlign='left'}
+ else{let seed=0;for(const ch of String(h.mountain||''))seed=(seed*31+ch.codePointAt(0))%2147483647;const rnd=()=>(seed=(seed*16807+11)%2147483647)/2147483647;
+  x.strokeStyle='rgba(255,255,255,.05)';x.lineWidth=2;for(let i=0;i<16;i++){const y0=60+i*72,f1=0.004+rnd()*0.004,f2=0.011+rnd()*0.006,p1=rnd()*6,p2=rnd()*6,am=10+rnd()*16;x.beginPath();for(let X0=-10;X0<=W+10;X0+=12){const Y0=y0+Math.sin(X0*f1+p1)*am+Math.sin(X0*f2+p2)*am*0.45;X0<0?x.moveTo(X0,Y0):x.lineTo(X0,Y0)}x.stroke()}}
+ x.restore();
+ /* 제목 */
+ x.font='700 24px '+BF;const tg='지나온 길',tw0=x.measureText(tg).width+30;rr(64,52,tw0,40,20);x.fillStyle=ACC;x.fill();x.fillStyle='#fff';x.textBaseline='middle';x.fillText(tg,79,73);x.textBaseline='alphabetic';
+ x.fillStyle='#fff';fitF(String(h.mountain||'산행'),W-128,72,HF);x.fillText(String(h.mountain||'산행'),64,168);
+ x.font='500 30px '+BF;x.fillStyle=MINT;x.fillText(`${pd(h.date).getFullYear()}년 ${dl(h.date)}`,64,216);
+ const lo=g.min??0,span=Math.max(1,(g.max??0)-lo),C0=[169,217,189],C1=[255,122,69],mix=t=>{t=Math.max(0,Math.min(1,t));return `rgb(${C0.map((v,i)=>Math.round(v+(C1[i]-v)*t)).join(',')})`};
+ x.lineJoin='round';x.lineCap='round';
+ const lines=g.segs.map(q=>{const n=q.length,st=Math.max(1,Math.floor(n/2500)),idx=[];for(let i=0;i<n;i+=st)idx.push(i);if(idx[idx.length-1]!==n-1)idx.push(n-1);return idx.map(i=>q[i])});
+ const trace=()=>{x.beginPath();for(const L of lines){x.moveTo(X(L[0]),Y(L[0]));for(const p of L)x.lineTo(X(p),Y(p))}};
+ trace();x.strokeStyle='rgba(0,0,0,.28)';x.lineWidth=22;x.stroke();
+ x.save();x.shadowColor='rgba(255,122,69,.6)';x.shadowBlur=28;trace();x.strokeStyle='rgba(255,140,90,.55)';x.lineWidth=12;x.stroke();x.restore();
+ x.lineWidth=9;for(const L of lines)for(let j=1;j<L.length;j++){const a=L[j-1],b=L[j];x.beginPath();x.moveTo(X(a),Y(a));x.lineTo(X(b),Y(b));x.strokeStyle=isFinite(b.e)&&g.max!==null?mix((b.e-lo)/span):MINT;x.stroke()}
+ const s0=pts[0],s1=pts[pts.length-1],loop=Math.hypot(X(s0)-X(s1),Y(s0)-Y(s1))<40;
+ const dot=(p,col)=>{x.beginPath();x.arc(X(p),Y(p),14,0,7);x.fillStyle=col;x.fill();x.lineWidth=5;x.strokeStyle='#fff';x.stroke()};
+ if(g.top){const px=X(g.top),py=Y(g.top);x.beginPath();x.moveTo(px,py-24);x.lineTo(px+20,py+12);x.lineTo(px-20,py+12);x.closePath();x.fillStyle='#fff';x.fill();x.lineWidth=4;x.strokeStyle=BG;x.stroke();pill(px,py-8,`정상 ${g.max.toLocaleString('ko-KR')}m`,'#fff','#1d4a37',true)}
+ dot(s0,'#2f8a5f');pill(X(s0),Y(s0),loop?'출발 · 도착':'출발','#2f8a5f','#fff',false);if(!loop){dot(s1,ACC);pill(X(s1),Y(s1),'도착',ACC,'#fff',false)}
+ const ppm=sc/111320,step=[50,100,200,500,1000,2000,5000,10000,20000].find(v=>v*ppm>=110)||20000,gs=step*ppm;
+ x.fillStyle='rgba(255,255,255,.7)';x.fillRect(M.x+10,M.y+M.h-14,gs,5);x.fillRect(M.x+10,M.y+M.h-26,4,17);x.fillRect(M.x+6+gs,M.y+M.h-26,4,17);x.font='500 22px '+BF;x.fillText(step>=1000?step/1000+'km':step+'m',M.x+10,M.y+M.h-34);
+ const nx=W-84,ny=96;x.beginPath();x.moveTo(nx,ny-28);x.lineTo(nx+14,ny+10);x.lineTo(nx,ny+3);x.lineTo(nx-14,ny+10);x.closePath();x.fill();x.font='700 22px '+BF;x.textAlign='center';x.fillText('N',nx,ny+38);x.textAlign='left';
+ /* 숫자 */
+ const dur=g.start&&g.end&&g.end>g.start?(g.end-g.start)/36e5:(Number(h.hours)||0);
+ const stats=[['거리',g.km.toFixed(1)+'km'],['걸린 시간',dur?hm(Math.round(dur*10)/10):'–'],['오른 높이',g.max!==null?'+'+g.gain.toLocaleString('ko-KR')+'m':'–'],['가장 높은 곳',g.max!==null?g.max.toLocaleString('ko-KR')+'m':'–']];
+ const cw=(W-128)/4;stats.forEach(([l,v],i)=>{const bx=64+i*cw;if(i){x.fillStyle='rgba(255,255,255,.14)';x.fillRect(bx-14,846,2,84)}x.fillStyle=MINT;x.font='500 24px '+BF;x.fillText(l,bx,870);x.fillStyle='#fff';fitF(v,cw-30,52,HF);x.fillText(v,bx,926)});
+ /* 높이 능선 (실제 높이 기록) */
+ if(g.prof.length>1&&g.max!==null){const D=g.prof[g.prof.length-1][0]||1,top0=975,bot=H,PX=d=>d/D*W,PY=e=>top0+28+(1-(e-lo)/span)*(bot-top0-110),st=Math.max(1,Math.floor(g.prof.length/900)),L=g.prof[g.prof.length-1];
+  const ridge=(dy,col)=>{x.beginPath();x.moveTo(0,bot);x.lineTo(0,PY(g.prof[0][1])+dy);for(let i=0;i<g.prof.length;i+=st)x.lineTo(PX(g.prof[i][0]),PY(g.prof[i][1])+dy);x.lineTo(W,PY(L[1])+dy);x.lineTo(W,bot);x.closePath();x.fillStyle=col;x.fill()};
+  ridge(-26,'rgba(169,217,189,.16)');ridge(0,DEEP);
+  x.beginPath();for(let i=0;i<g.prof.length;i+=st)x.lineTo(PX(g.prof[i][0]),PY(g.prof[i][1]));x.lineTo(W,PY(L[1]));x.strokeStyle=MINT;x.lineWidth=3;x.stroke();
+  let ti=0;g.prof.forEach((q,i)=>{if(q[1]>g.prof[ti][1])ti=i});const tx=PX(g.prof[ti][0]),ty=PY(g.prof[ti][1]);x.beginPath();x.arc(tx,ty,8,0,7);x.fillStyle=ACC;x.fill()}
+ else{x.fillStyle=DEEP;x.fillRect(0,975,W,H-975);x.fillStyle=MINT;x.font='500 24px '+BF;x.fillText('이 파일에는 높이 정보가 없어요',64,1060)}
+ x.fillStyle='rgba(255,255,255,.55)';x.font='500 22px '+BF;x.textAlign='right';x.fillText('여등모 산행',W-40,H-24);x.textAlign='left';
+ return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',0.9))}
+return {parseGpx,routeImg}})();
+const picC={};
+function posterOf(r){if(picC[r.id])return picC[r.id];const g=Poster.parseGpx(gpx(r));if(!g)return Promise.reject(new Error('gpx'));const p=Poster.routeImg(g,{mountain:r.mt||'산행',date:ymd(r.start),hours:(r.end-r.start)/36e5});picC[r.id]=p;p.catch(()=>{delete picC[r.id]});return p}
+const stamp=r=>{const d=new Date(r.start);return `${ymd(r.start)}_${pad(d.getHours())}${pad(d.getMinutes())}`};
+function dlBlob(bl,nm){const u=URL.createObjectURL(bl),a=document.createElement('a');a.href=u;a.download=nm;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+const picFile=(bl,r)=>new File([bl],`yeodeungmo-route_${stamp(r)}.jpg`,{type:'image/jpeg'});
+function canShareImg(bl){try{return !!(navigator.canShare&&navigator.canShare({files:[new File([bl],'a.jpg',{type:'image/jpeg'})]}))}catch(e){return false}}
+async function savePic(r){if(!r||r.pts.length<2){toast('기록된 길이 너무 짧아요');return}let bl;try{if(!picC[r.id])toast('경로 사진을 만드는 중이에요…');bl=await posterOf(r)}catch(e){toast('경로 사진을 만들지 못했어요. 다시 눌러 주세요');return}
+ dlBlob(bl,picFile(bl,r).name);toast('사진을 저장했어요. 갤러리 → Download 앨범에서 볼 수 있어요')}
+async function sharePic(r){try{const bl=await posterOf(r);await navigator.share({files:[picFile(bl,r)],title:`${r.mt||'산행'} 지나온 길`})}catch(e){if(e&&e.name!=='AbortError')toast('보내기를 못 했어요. 갤러리에 저장한 뒤 카톡에서 사진으로 보내 주세요')}}
 
 /* ---------- GPX ---------- */
 function gpx(r){const iso=s=>new Date(r.start+s*1000).toISOString().replace(/\.\d+Z$/,'Z'),nm=`${r.mt||'산행'} ${ymd(r.start)}`;
  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="여등모 GPS 기록" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>${esc(nm)}</name><time>${iso(0)}</time></metadata>\n<trk><name>${esc(nm)}</name><trkseg>\n${r.pts.map(p=>`<trkpt lat="${p[1]}" lon="${p[2]}">${p[3]==null?'':`<ele>${p[3]}</ele>`}<time>${iso(p[0])}</time></trkpt>`).join('\n')}\n</trkseg></trk>\n</gpx>\n`}
-function saveGpx(r){if(!r||r.pts.length<2){toast('기록된 길이 너무 짧아요');return}const d0=new Date(r.start),nm=`yeodeungmo-gps_${ymd(r.start)}_${pad(d0.getHours())}${pad(d0.getMinutes())}.gpx`,b=new Blob([gpx(r)],{type:'application/gpx+xml'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=nm;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),20000);toast(`"${nm}" 저장했어요. 내 파일 → 다운로드에 있어요`)}
+function saveGpx(r){if(!r||r.pts.length<2){toast('기록된 길이 너무 짧아요');return}const nm=`yeodeungmo-gps_${stamp(r)}.gpx`;dlBlob(new Blob([gpx(r)],{type:'application/gpx+xml'}),nm);toast(`여등모용 파일을 저장했어요. 내 파일 → 다운로드에 있어요`)}
 
 /* ---------- 지도 보기: 화면보다 넓게 한 번 그려 두고, 움직일 땐 그 그림만 옮김 ---------- */
 let mv=null,mb=null,mbBusy=false,mvis=null,seq=0,follow=true,mvT=0;const mapPts=new Map();
@@ -344,12 +443,14 @@ $('#b-end').onclick=()=>{if(viewOnly){showIdle();return}$('#d-end').showModal()}
 $('#b-end-no').onclick=()=>$('#d-end').close();
 $('#b-end-ok').onclick=()=>{$('#d-end').close();endRec()};
 $('#b-gpx').onclick=()=>saveGpx(done);
+$('#b-pic').onclick=()=>{if(done){if($('#b-pic').textContent==='다시 만들어 보기'){openDone(done);return}savePic(done)}};
+$('#b-share').onclick=()=>{if(done)sharePic(done)};
 $('#b-done').onclick=()=>$('#d-done').close();
 const locTxt=()=>fix?`위도 ${fix.la.toFixed(5)}, 경도 ${fix.lo.toFixed(5)}`:'';
 $('#b-loc').onclick=()=>{$('#loc-c').innerHTML=fix?`${esc(locTxt())}<small>오차 약 ±${Math.round(fix.acc)}m${fix.el!=null?` · 높이 약 ${Math.round(fix.el)}m`:''}</small>`:'GPS 찾는 중… 잠시 뒤에 다시 눌러 주세요';$('#d-loc').showModal()};
 $('#b-loc-close').onclick=()=>$('#d-loc').close();
 $('#b-loc-copy').onclick=async()=>{if(!fix){toast('아직 GPS를 못 잡았어요');return}const t=`[산에서 내 위치] ${locTxt()} (오차 ±${Math.round(fix.acc)}m)\nhttps://www.google.com/maps?q=${fix.la.toFixed(6)},${fix.lo.toFixed(6)}`;try{await navigator.clipboard.writeText(t);toast('복사했어요. 문자나 카톡에 붙여넣으세요')}catch(e){prompt('아래 글을 길게 눌러 복사하세요',t)}};
-$('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=ls.get('gps-list',[]);if(b.dataset.g!=null)saveGpx(L[+b.dataset.g]);else if(b.dataset.x!=null){const i=+b.dataset.x;if(confirm(`${L[i].mt||'산행'} (${dlab(L[i].start)}) 기록을 지울까요?`)){L.splice(i,1);ls.set('gps-list',L);renderIdle()}}});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=ls.get('gps-list',[]);if(b.dataset.p!=null)savePic(L[+b.dataset.p]);else if(b.dataset.g!=null)saveGpx(L[+b.dataset.g]);else if(b.dataset.x!=null){const i=+b.dataset.x;if(confirm(`${L[i].mt||'산행'} (${dlab(L[i].start)}) 기록을 지울까요?`)){L.splice(i,1);ls.set('gps-list',L);renderIdle()}}});
 renderIdle();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
