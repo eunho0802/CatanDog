@@ -208,6 +208,13 @@ details.more .btn{margin-top:4px}
   <button class="btn sec" id="b-end-no">아니요, 계속 걸을게요</button>
 </dialog>
 
+<dialog id="d-drive">
+  <h3>차를 타셨나요?</h3>
+  <p>빠르게 움직이고 있어요. 산행이 끝났으면 <b>차를 타기 전까지 걸은 길</b>만 저장할게요.</p>
+  <button class="btn go" id="b-drive-end">네, 산행 끝났어요</button>
+  <button class="btn sec" id="b-drive-no">아니요, 계속 기록할게요</button>
+</dialog>
+
 <dialog id="d-done">
   <h3 id="dd-t">수고하셨어요!</h3>
   <p id="dd-sum" class="ddsum"></p>
@@ -312,7 +319,7 @@ function nearPeak(f){const ky=Math.floor(f.la/MAPT),kx=Math.floor(f.lo/MAPT),lim
  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const t=mapD[(ky+dy)+'_'+(kx+dx)];if(!t||!Array.isArray(t.p))continue;
   for(const q of t.p){if(!q[3])continue;const la=(ky+dy)*MAPT+q[1]/MAPU,lo=(kx+dx)*MAPT+q[0]/MAPU;if(Math.abs(la-f.la)>.001||Math.abs(lo-f.lo)>.0012)continue;const d=hav(f.la,f.lo,la,lo);if(d<bd){bd=d;best={n:q[3],ele:q[2]||0,la:r6(la),lo:r6(lo)}}}}
  return bd<=lim?best:null}
-function checkPeak(f){if(!rec||viewOnly||f.acc>40)return;const pk=nearPeak(f);if(!pk)return;rec.peaks=rec.peaks||[];if(rec.peaks.some(q=>q.n===pk.n&&Math.abs(q.la-pk.la)<.0005&&Math.abs(q.lo-pk.lo)<.0005))return;
+function checkPeak(f){if(!rec||viewOnly||f.acc>40||drv.on||rec.pre)return;const pk=nearPeak(f);if(!pk)return;rec.peaks=rec.peaks||[];if(rec.peaks.some(q=>q.n===pk.n&&Math.abs(q.la-pk.la)<.0005&&Math.abs(q.lo-pk.lo)<.0005))return;
  rec.peaks.push({...pk,s:Math.round((f.t-rec.start)/1000)});save(true);buzz();banner(`▲ ${pk.n}${pk.ele?' '+pk.ele.toLocaleString('ko-KR')+'m':''}에 도착했어요! 수고하셨어요. 정상 사진 한 장 찍어 두세요.`,'peak')}
 /* 정상까지: 적은 산 이름과 같은 봉우리를 출발점 둘레 지도에서 찾아 직선 거리와 방향을 보여 줌. 정상 뒤에는 출발점까지 */
 const DIR8=['북','북동','동','남동','남','남서','서','북서'];
@@ -351,20 +358,42 @@ function startWatch(){if(!('geolocation' in navigator)){status('이 브라우저
 function stopWatch(){if(watch!=null)try{navigator.geolocation.clearWatch(watch)}catch(e){}watch=null;if(wake){try{wake.release()}catch(e){}wake=null}}
 function status(t,c){const g=$('#gps');g.className='pill '+(c||'');g.textContent=t}
 function onErr(e){if(e.code===1){status('위치 사용이 막혀 있어요','bad');banner('위치 사용이 꺼져 있어요. 주소창 왼쪽 자물쇠(또는 ⓘ) → 권한 → 위치 → 허용으로 바꾼 뒤 이 페이지를 새로고침해 주세요.')}else if(!fix)status(e.code===3?'GPS 찾는 중… 하늘이 보이는 곳으로':'GPS를 못 잡았어요. 다시 찾는 중…','warn')}
-function onPos(p){const c=p.coords;fix={la:c.latitude,lo:c.longitude,acc:c.accuracy||999,el:c.altitude==null||!isFinite(c.altitude)?null:c.altitude-GEO,t:p.timestamp||Date.now()};
- gpsPill();if(document.body.classList.contains("running"))coarseCheck(fix);if(rec&&!viewOnly){addPt(fix);checkPeak(fix);offCheck(fix)}if(document.body.classList.contains("running"))prefetch(fix.la,fix.lo);
+function onPos(p){const c=p.coords;fix={la:c.latitude,lo:c.longitude,acc:c.accuracy||999,el:c.altitude==null||!isFinite(c.altitude)?null:c.altitude-GEO,sp:c.speed==null||!isFinite(c.speed)?null:c.speed,t:p.timestamp||Date.now()};
+ gpsPill();if(document.body.classList.contains("running"))coarseCheck(fix);if(rec&&!viewOnly){driveCheck(fix);addPt(fix);checkPeak(fix);offCheck(fix)}if(document.body.classList.contains("running"))prefetch(fix.la,fix.lo);
  if(!mv)mapInit(fix.la,fix.lo);else if(follow){mv.la=fix.la;mv.lo=fix.lo}
  if($('#d-loc').open)locFill();
  frame();update()}
+/* 차 타고 이동: 버스 안에서 기록을 시작했거나, 끝내기를 잊고 차를 탄 경우 */
+const drv={fast:0,slow:0,on:false,prev:null,ask:0,t0:0};
+const lastT=()=>{const P=rec.pts;return P.length?rec.start+P[P.length-1][0]*1000:rec.start};
+function trackStats(P){let m=0,g=0,ref=null;for(let i=0;i<P.length;i++){const q=P[i];if(i){const a=P[i-1],d=hav(a[1],a[2],q[1],q[2]),dt=q[0]-a[0];if(!(d>1000&&dt>0&&d/dt>12))m+=d}
+ const e=q[3];if(e!=null){if(ref==null)ref=e;else if(e-ref>=4){g+=e-ref;ref=e}else if(ref-e>=4)ref=e}}return {m,g}}
+function driveCheck(f){if(f.acc>100)return;const P=drv.prev;drv.prev=f;if(!P)return;const dt=(f.t-P.t)/1000;if(dt<=0)return;if(dt>60){if(!drv.on)drv.fast=0;drv.slow=0;return}
+ const v=f.sp!=null&&f.sp>=0?f.sp:hav(P.la,P.lo,f.la,f.lo)/dt;
+ if(v>8){if(!drv.fast)drv.t0=P.t;drv.slow=0;drv.fast+=dt}else if(v<2.5){drv.slow+=dt;if(drv.slow>=45&&!drv.on)drv.fast=0}else if(drv.on)drv.slow=0;
+ if(!drv.on&&drv.fast>=60){drv.on=true;driveStart()}else if(drv.on&&drv.slow>=90){drv.on=false;drv.fast=0;driveEnd()}}
+function cutIdx(t){const P=rec.pts;let n=P.length;while(n>0&&rec.start+P[n-1][0]*1000>=t)n--;return n}
+function driveStart(){if(!rec||viewOnly)return;const n=cutIdx(drv.t0);
+ if(trackStats(rec.pts.slice(0,n)).m<500){rec.pre=1;save(true);banner('차로 이동 중인 것 같아요. 내려서 걷기 시작하면 그때부터 새로 기록할게요.','long');return}
+ if(!rec.cut){rec.cut={n};save(true)}askDrive()}
+function driveEnd(){if(!rec||viewOnly)return;if(rec.pre){restartRec(Date.now());return}rec.jump=1;save(true)}
+function restartRec(t){Object.assign(rec,{start:t,pts:[],m:0,gain:0,eRef:null,gap:0,peaks:[]});for(const k of ['goal','cut','pre','jump','off'])delete rec[k];save(true);banner('여기서부터 새로 기록할게요. 즐거운 산행 되세요!','peak')}
+function askDrive(){const now=Date.now();if(now-drv.ask<30*60e3||document.querySelector('dialog[open]'))return;drv.ask=now;buzz();dimSet(false);$('#d-drive').showModal()}
 /* 안드로이드에서 크롬 위치가 ‘대략’으로만 허용돼 있으면 오차가 1~3km라 길이 하나도 안 남아요 */
 const coarse={since:0,shown:0};
 function coarseCheck(f){if(f.acc<400){coarse.since=0;return}const now=Date.now();if(!coarse.since)coarse.since=now;
  if(now-coarse.since>=60e3&&now-coarse.shown>=300e3){coarse.shown=now;buzz();banner(`위치가 ‘대략’으로만 잡혀요 (오차 ${kmTxt(f.acc)}). 이대로는 ${viewOnly?'내 위치가 정확하지 않아요':'걸은 길이 기록되지 않아요'}. 휴대폰 설정 → 애플리케이션 → Chrome(또는 삼성 인터넷) → 권한 → 위치에서 ‘정확한 위치 사용’을 켜 주세요. 건물 안이면 밖으로 나가 보세요.`,'long')}}
-function addPt(f){if(f.acc>50)return;const P=rec.pts,L=P[P.length-1],s=Math.round((f.t-rec.start)/1000),pt=[s,r6(f.la),r6(f.lo),f.el==null?null:Math.round(f.el)];
+function addPt(f){if(f.acc>50||drv.on)return;const P=rec.pts,L=P[P.length-1],s=Math.round((f.t-rec.start)/1000),pt=[s,r6(f.la),r6(f.lo),f.el==null?null:Math.round(f.el)];
  if(!L){P.push(pt);if(pt[3]!=null)rec.eRef=pt[3];save(true);return}
  const d=hav(L[1],L[2],f.la,f.lo),dt=s-L[0];
  if(d<Math.max(5,f.acc*.5))return;                 // 제자리 흔들림
- if(dt>0&&dt<120&&d/dt>12)return;                  // 순간 튐 (시속 43km보다 빠르면 버림)
+ const fast=dt>0&&d/dt>12;
+ if(rec.jump||(fast&&dt>=120&&d>1000)){             // 차로 옮겨 간 뒤 첫 점 (화면이 꺼진 사이 차를 탄 경우 포함): 거리에 넣지 않음
+  const was=rec.jump;delete rec.jump;
+  if(!was&&trackStats(P).m<500){restartRec(f.t);addPt(f);return}
+  if(!was&&!rec.cut){rec.cut={n:P.length};askDrive()}
+  if(dt>90)rec.gap=(rec.gap||0)+dt;P.push(pt);if(pt[3]!=null)rec.eRef=pt[3];save(true);return}
+ if(fast&&dt<120)return;                            // 순간 튐 (시속 43km보다 빠르면 버림)
  if(dt>90)rec.gap=(rec.gap||0)+dt;
  P.push(pt);rec.m+=d;
  const e=pt[3];if(e!=null){if(rec.eRef==null)rec.eRef=e;else if(e-rec.eRef>=4){rec.gain+=e-rec.eRef;rec.eRef=e}else if(rec.eRef-e>=4)rec.eRef=e}
@@ -379,7 +408,7 @@ function banner(t,k){const b=$('#banner');b.textContent=t;b.className='banner on
 /* ---------- 숫자 ---------- */
 function update(){sunTick();goalTick();dimTick();if(fix&&fix.el!=null)$('#s-ele').textContent=`${Math.round(fix.el).toLocaleString('ko-KR')}m`;
  if(!rec||viewOnly)return;const ms=Date.now()-rec.start;$('#s-km').textContent=(rec.m/1000).toFixed(2);$('#s-time').textContent=hm(ms);$('#s-gain').textContent=Math.round(rec.gain).toLocaleString('ko-KR')+'m';
- {const P=rec.pts,L=P[P.length-1],idle=L?(Date.now()-rec.start)/1000-L[0]:0;$('#s-rest').textContent=L&&idle>180&&fix&&fix.acc<=50?`쉬는 중 ${Math.floor(idle/60)}분`:''}$('#s-pts').textContent=rec.pts.length?'':'출발점 찾는 중'}
+ {const P=rec.pts,L=P[P.length-1],idle=L?(Date.now()-rec.start)/1000-L[0]:0;$('#s-rest').textContent=drv.on?'차로 이동 중':L&&idle>180&&fix&&fix.acc<=50?`쉬는 중 ${Math.floor(idle/60)}분`:''}$('#s-pts').textContent=rec.pts.length?'':'출발점 찾는 중'}
 
 function sunTick(){const c=$('#c-sun');if(!fix){$('#s-sun').textContent='–';$('#s-sunt').textContent='';return}const ss=sunsetAt(fix.la,fix.lo,Date.now());if(ss==null)return;const left=ss-Date.now(),d=new Date(ss);
  $('#s-sunt').textContent=`해 지는 시각 ${pad(d.getHours())}:${pad(d.getMinutes())}`;$('#s-sun').textContent=left>0?hmk(left):'지났어요';c.classList.toggle('hot',left<3600e3);
@@ -426,7 +455,7 @@ $('#guide-file').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.
 function offDist(la,lo,segs){const kx=Math.cos(la*Math.PI/180)*111320,ky=110574;let best=1e12;
  for(const o of segs)for(let i=1;i<o.length;i++){const ax=(o[i-1][1]-lo)*kx,ay=(o[i-1][0]-la)*ky,bx=(o[i][1]-lo)*kx,by=(o[i][0]-la)*ky,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));const px=ax+t*dx,py=ay+t*dy,d=px*px+py*py;if(d<best)best=d}
  return Math.sqrt(best)}
-function offCheck(f){const G=rec&&rec.guide;if(!G||viewOnly||f.acc>50)return;const d=offDist(f.la,f.lo,G.segs),lim=Math.max(60,f.acc*1.5);rec.off=Math.round(d);
+function offCheck(f){if(drv.on)return;const G=rec&&rec.guide;if(!G||viewOnly||f.acc>50)return;const d=offDist(f.la,f.lo,G.segs),lim=Math.max(60,f.acc*1.5);rec.off=Math.round(d);
  if(d>lim){rec.offN=(rec.offN||0)+1;if(rec.offN>=3&&!rec.offW){rec.offW=1;save(true);buzz();banner(`길을 벗어난 것 같아요. 따라가는 길(파란 선)에서 약 ${kmTxt(d)} 떨어져 있어요. 지도를 보고 파란 선 쪽으로 가세요.`)}}
  else if(d<35){rec.offN=0;if(rec.offW){rec.offW=0;save(true);banner('다시 따라가는 길로 돌아왔어요.','peak')}}}
 
@@ -439,7 +468,11 @@ function renderIdle(){const r=ls.get('gps-cur',null);$('#resume').hidden=!r;if(r
  const L=ls.get('gps-list',[]);$('#list').innerHTML=L.length?L.map((x,i)=>`<div class="rec"><div><b>${esc(x.mt||'산행')}</b><small>${esc(dlab(x.start))} · ${(x.m/1000).toFixed(1)}km · ${hmk(x.end-x.start)}</small></div><div class="acts"><button class="chip main" data-o="${i}">지나온 길 사진 보기</button><button class="chip x" data-x="${i}" aria-label="${esc(x.mt||'산행')} 기록 지우기">지우기</button></div></div>`).join(''):'<p class="empty">아직 기록이 없어요.</p>'}
 
 function startRec(){const mt=$('#mt').value.trim();ls.set('gps-mt',mt);rec={id:'g'+Date.now().toString(36),mt,start:Date.now(),pts:[],m:0,gain:0,eRef:null,gap:0};if(guideSel)rec.guide=guideSel;save(true);showRun(false)}
-function endRec(){if(!rec)return;stopWatch();if(rec.guide)guideSet(null);rec.end=Date.now();const L=ls.get('gps-list',[]);const r={id:rec.id,mt:rec.mt,start:rec.start,end:rec.end,m:rec.m,gain:rec.gain,pts:rec.pts,peaks:rec.peaks||[]};L.unshift(r);
+function endRec(){if(!rec)return;stopWatch();if(rec.guide)guideSet(null);let trim=false;
+ if(rec.cut){rec.pts=rec.pts.slice(0,rec.cut.n);const st=trackStats(rec.pts),s0=rec.pts.length?rec.pts[rec.pts.length-1][0]:0;rec.m=st.m;rec.gain=st.g;rec.peaks=(rec.peaks||[]).filter(q=>q.s==null||q.s<=s0+60);trim=true}
+ for(const k of ['cut','pre','jump'])delete rec[k];
+ {const lt=lastT(),now=Date.now();rec.end=trim||now-lt>30*60e3?Math.min(now,Math.max(lt+60e3,rec.start+60e3)):now}
+ if(trim)setTimeout(()=>toast('차를 타고 이동한 부분은 빼고 저장했어요'),900);const L=ls.get('gps-list',[]);const r={id:rec.id,mt:rec.mt,start:rec.start,end:rec.end,m:rec.m,gain:rec.gain,pts:rec.pts,peaks:rec.peaks||[]};L.unshift(r);
  ls.del('gps-cur');let ok=ls.set('gps-list',L);
  for(let n=0;!ok&&n<60;n++){let i=L.length-1;while(i>=3&&!(L[i].pts&&L[i].pts.length>200))i--;if(i>=3){const o=L[i];o.pts=o.pts.filter((q,j)=>j%3===0||j===o.pts.length-1)}else if(L.length>1){L.pop();roomDropped++}else break;ok=ls.set('gps-list',L)}
  if(!ok){ls.set('gps-cur',rec);setTimeout(()=>toast('저장 공간이 모자라요. 아래 ‘갤러리에 사진 저장’을 꼭 눌러 두세요'),400)}else if(roomDropped){const d=roomDropped;roomDropped=0;setTimeout(()=>toast(`저장 공간이 모자라서 가장 오래된 기록 ${d}개를 지웠어요`),400)}
@@ -602,6 +635,8 @@ $('#b-resume-end').onclick=()=>{rec=ls.get('gps-cur',null);if(rec){rec.end=Date.
 $('#b-end').onclick=()=>{if(viewOnly){showIdle();return}$('#d-end').showModal()};
 $('#b-end-no').onclick=()=>$('#d-end').close();
 $('#b-end-ok').onclick=()=>{$('#d-end').close();endRec()};
+$('#b-drive-end').onclick=()=>{$('#d-drive').close();endRec()};
+$('#b-drive-no').onclick=()=>{$('#d-drive').close();if(rec){delete rec.cut;save(true)}};
 $('#b-gpx').onclick=()=>saveGpx(done);
 $('#b-pic').onclick=()=>{if(done){if($('#b-pic').textContent==='다시 만들어 보기'){openDone(done);return}savePic(done)}};
 $('#b-share').onclick=()=>{if(done)sharePic(done)};
