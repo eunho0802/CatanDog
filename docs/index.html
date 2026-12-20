@@ -670,8 +670,8 @@ renderIdle();guideShow();
  addEventListener('appinstalled',()=>{$('#inst').hidden=true;toast('홈 화면에 놓았어요. 다음부터 아이콘을 눌러 여세요')});
  $('#b-inst').onclick=async()=>{if(!bip){$('#inst-how').hidden=false;return}try{bip.prompt();const r=await bip.userChoice;if(r&&r.outcome==='accepted')$('#inst').hidden=true}catch(e){}bip=null};
  /* 설치 창을 띄울 수 없는 브라우저(삼성 인터넷 등)는 메뉴로 놓는 법을 알려 줌 */
- setTimeout(()=>{const ua=navigator.userAgent;if(bip||alone()||!/Android/i.test(ua)||/KAKAOTALK|NAVER\(inapp|; wv\)|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(ua))return;
-  $('#inst-how').innerHTML=/SamsungBrowser/i.test(ua)?'아래쪽 메뉴 <b>≡</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b>을 눌러 주세요.':'오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 눌러 주세요.';
+ setTimeout(()=>{const ua=navigator.userAgent;const ios=/iPhone|iPad|iPod/i.test(ua);if(bip||alone()||!(ios||/Android/i.test(ua))||/KAKAOTALK|NAVER\(inapp|; wv\)|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(ua))return;
+  $('#inst-how').innerHTML=ios?'아래쪽(아이패드는 위쪽) 공유 버튼 <b>⬆︎</b> → <b>홈 화면에 추가</b>를 눌러 주세요. 사파리에서 열어야 돼요.':/SamsungBrowser/i.test(ua)?'아래쪽 메뉴 <b>≡</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b>을 눌러 주세요.':'오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 눌러 주세요.';
   $('#b-inst').textContent='📲 홈 화면에 놓는 법 보기';$('#inst').hidden=false},5000)}
 /* 카카오톡·네이버 같은 앱 안의 브라우저면 크롬으로 열라고 안내 */
 {const ua=navigator.userAgent,kakao=/KAKAOTALK/i.test(ua),other=/NAVER\(inapp|; wv\)|Instagram|FBAN|FBAV|Line\/|everytimeApp|DaumApps/i.test(ua);
